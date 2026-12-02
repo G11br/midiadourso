@@ -1,0 +1,2528 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mídia do Urso — Forte na imagem, gigante na entrega</title>
+    <link rel="icon" type="image/png" href="assets/favicon.png">
+    <meta name="description" content="Produtora audiovisual para empresas. Filmes institucionais, campanhas, imagens aéreas e conteúdo recorrente para marcas que querem ser levadas a sério.">
+    <meta name="theme-color" content="#060607">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --preto: #060607;
+            --grafite: #111114;
+            --linha: rgba(255, 255, 255, .16);
+            --branco: #f2f0ea;
+            --cinza: #9b9a96;
+            --rec: #ff3b24;
+            --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+            --display: "Archivo", "Arial Narrow", Arial, sans-serif;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        html { background: var(--preto); }
+
+        body {
+            background: var(--preto);
+            color: var(--branco);
+            font-family: var(--display);
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        a { color: inherit; }
+
+        /* A cena 3D fica fixa no fundo; o scroll da página é a linha do tempo do filme */
+        #gl {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        #filme { position: relative; height: 1000vh; }
+
+        /* --- HUD de câmera --- */
+        .hud {
+            position: fixed;
+            inset: 0;
+            z-index: 5;
+            pointer-events: none;
+            font: 500 11px/1.4 var(--mono);
+            letter-spacing: .08em;
+            text-transform: uppercase;
+            transition: opacity .4s;
+        }
+        .hud.oculto { opacity: 0; }
+
+        .hud-topo, .hud-base {
+            position: absolute;
+            left: 28px;
+            right: 28px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+        }
+        .hud-topo { top: 22px; }
+        .hud-base { bottom: 22px; color: var(--cinza); }
+
+        .marca img { display: block; height: 38px; width: auto; }
+        .marca {
+            font: 800 15px/1 var(--display);
+            font-stretch: 125%;
+            letter-spacing: .02em;
+            text-transform: none;
+            text-decoration: none;
+            pointer-events: auto;
+        }
+
+        .rec { display: flex; align-items: center; gap: 8px; }
+        .rec i {
+            width: 8px; height: 8px; border-radius: 50%;
+            background: var(--rec);
+            animation: pisca 1.6s steps(2, jump-none) infinite;
+        }
+        @keyframes pisca { 50% { opacity: .15; } }
+
+        .marca, .hud-acoes { white-space: nowrap; }
+        .hud-acoes { display: flex; align-items: center; gap: 22px; }
+        .hud-acoes a, .hud-acoes button {
+            display: inline-flex;
+            align-items: center;
+            pointer-events: auto;
+            min-height: 32px;
+            padding: 0 2px;
+            background: none;
+            border: 0;
+            color: inherit;
+            font: inherit;
+            letter-spacing: inherit;
+            text-transform: inherit;
+            text-decoration: none;
+            cursor: pointer;
+        }
+        .hud-acoes a:hover, .hud-acoes button:hover { color: var(--rec); }
+        .hud-acoes a:focus-visible, .hud-acoes button:focus-visible, .marca:focus-visible {
+            outline: 1px solid var(--rec);
+            outline-offset: 3px;
+        }
+
+        .cantos { position: absolute; inset: 62px 28px; }
+        .cantos i { position: absolute; width: 18px; height: 18px; border: 0 solid var(--linha); }
+        .cantos i:nth-child(1) { top: 0; left: 0; border-width: 1px 0 0 1px; }
+        .cantos i:nth-child(2) { top: 0; right: 0; border-width: 1px 1px 0 0; }
+        .cantos i:nth-child(3) { bottom: 0; left: 0; border-width: 0 0 1px 1px; }
+        .cantos i:nth-child(4) { bottom: 0; right: 0; border-width: 0 1px 1px 0; }
+
+        .regua {
+            position: absolute;
+            right: 28px;
+            top: 50%;
+            height: 34vh;
+            width: 12px;
+            transform: translateY(-50%);
+            background: repeating-linear-gradient(to bottom, var(--linha) 0 1px, transparent 1px 8px);
+        }
+        .regua i {
+            position: absolute;
+            left: -6px;
+            top: 0;
+            width: 18px;
+            height: 1px;
+            background: var(--rec);
+        }
+
+        .tarjas i {
+            position: fixed;
+            left: 0;
+            right: 0;
+            height: 13vh;
+            background: #000;
+            z-index: 3;
+            transform: scaleY(0);
+        }
+        .tarjas i:first-child { top: 0; transform-origin: top; }
+        .tarjas i:last-child { bottom: 0; transform-origin: bottom; }
+
+        /* --- Capítulos sobre a cena --- */
+        .capitulos {
+            position: fixed;
+            inset: 0;
+            z-index: 4;
+            pointer-events: none;
+        }
+
+        .cap {
+            position: absolute;
+            max-width: 430px;
+            opacity: 0;
+            visibility: hidden;
+            will-change: opacity, transform;
+        }
+        .cap.esq { left: 5vw; bottom: 12vh; }
+        .cap.dir { right: 7vw; bottom: 13vh; }
+        .cap.alto { left: 6vw; top: 14vh; }
+
+        .cap {
+            padding: 22px 26px 24px;
+            background: rgba(6, 6, 7, .74);
+            border-left: 3px solid var(--rec);
+        }
+        .cap h2:last-child { margin-bottom: 0; }
+
+        .grr {
+            position: fixed;
+            left: 0;
+            top: 0;
+            z-index: 7;
+            padding: 8px 14px;
+            background: var(--branco);
+            color: #0b0605;
+            font: 900 22px/1 var(--display);
+            font-stretch: 125%;
+            border-radius: 18px 18px 18px 4px;
+            pointer-events: none;
+            opacity: 0;
+        }
+        .grr.on { animation: grr .9s ease-out; }
+        @keyframes grr {
+            0% { opacity: 0; transform: translate(var(--x), var(--y)) scale(.4) rotate(-8deg); }
+            20% { opacity: 1; transform: translate(var(--x), calc(var(--y) - 30px)) scale(1.1) rotate(4deg); }
+            80% { opacity: 1; }
+            100% { opacity: 0; transform: translate(var(--x), calc(var(--y) - 70px)) scale(1); }
+        }
+        .ed-lamina::after { content: "🐾"; position: absolute; left: -12px; top: -28px; font-size: 22px; }
+
+        .cap small {
+            display: block;
+            margin-bottom: 14px;
+            font: 500 11px/1 var(--mono);
+            letter-spacing: .12em;
+            text-transform: uppercase;
+            color: var(--rec);
+        }
+        .cap h2 {
+            font-size: clamp(36px, 4.3vw, 66px);
+            line-height: .94;
+            font-weight: 800;
+            font-stretch: 112%;
+            letter-spacing: -.02em;
+            margin-bottom: 16px;
+        }
+        .cap p {
+            font-size: 17px;
+            line-height: 1.5;
+            font-weight: 400;
+            color: #d3d1cb;
+        }
+        .cap h2, .cap p { text-shadow: 0 0 18px #000, 0 2px 30px #000, 0 0 3px rgba(0, 0, 0, .8); }
+
+        .abertura {
+            position: absolute;
+            left: 6vw;
+            right: 6vw;
+            bottom: 11vh;
+            opacity: 0;
+            visibility: hidden;
+        }
+        .abertura h1 {
+            font-size: clamp(50px, 11.2vw, 200px);
+            line-height: .82;
+            font-weight: 900;
+            font-stretch: 125%;
+            letter-spacing: -.035em;
+            text-transform: uppercase;
+        }
+        .abertura h1 span { display: block; }
+        .abertura h1 span + span { color: transparent; -webkit-text-stroke: 1.5px var(--branco); }
+        .abertura p {
+            margin-top: 24px;
+            max-width: 460px;
+            font-size: 18px;
+            line-height: 1.45;
+            color: #d3d1cb;
+        }
+        .dica {
+            margin-top: 18px;
+            font: 500 11px/1 var(--mono);
+            letter-spacing: .12em;
+            text-transform: uppercase;
+            color: var(--rec);
+        }
+
+        .final {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 0 24px;
+            text-align: center;
+            opacity: 0;
+            visibility: hidden;
+        }
+        .final h2 {
+            font-size: clamp(46px, 10.5vw, 180px);
+            line-height: .88;
+            font-weight: 900;
+            font-stretch: 125%;
+            letter-spacing: -.03em;
+            text-transform: uppercase;
+        }
+        .final p { margin: 22px 0 26px; font-size: 18px; color: #d3d1cb; }
+        .final .botao { pointer-events: auto; }
+
+        /* --- Etiquetas presas às peças 3D --- */
+        .etiquetas { position: fixed; inset: 0; z-index: 4; pointer-events: none; overflow: hidden; }
+        .etq {
+            position: absolute;
+            left: 0;
+            top: 0;
+            opacity: 0;
+            will-change: transform, opacity;
+        }
+        .etq .ponto {
+            position: absolute;
+            left: -3px;
+            top: -3px;
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--rec);
+            box-shadow: 0 0 0 4px rgba(255, 59, 36, .22);
+        }
+        .etq .fio {
+            position: absolute;
+            left: 0;
+            top: 0;
+            height: 1px;
+            background: rgba(255, 255, 255, .55);
+            transform-origin: 0 0;
+        }
+        .etq .txt {
+            position: absolute;
+            width: 200px;
+            font: 500 11px/1.35 var(--mono);
+            letter-spacing: .04em;
+            color: var(--cinza);
+            text-shadow: 0 1px 10px #000;
+        }
+        .etq .txt b {
+            display: block;
+            font: 700 15px/1.2 var(--display);
+            letter-spacing: 0;
+            color: var(--branco);
+        }
+
+        /* --- Visor: o que a câmera e o drone estão gravando --- */
+        .quadro {
+            position: fixed;
+            inset: 7vh 6vw;
+            z-index: 4;
+            pointer-events: none;
+            opacity: 0;
+            border: 1px solid rgba(255, 255, 255, .5);
+            font: 500 12px/1.4 var(--mono);
+            letter-spacing: .08em;
+            text-transform: uppercase;
+        }
+        .quadro::before, .quadro::after {
+            content: "";
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            background: rgba(255, 255, 255, .6);
+        }
+        .quadro::before { width: 34px; height: 1px; transform: translate(-50%, -50%); }
+        .quadro::after { width: 1px; height: 34px; transform: translate(-50%, -50%); }
+        .quadro span { position: absolute; top: 14px; text-shadow: 0 1px 6px #000; }
+        #q-esq { left: 16px; color: var(--rec); }
+        #q-dir { right: 16px; text-align: right; }
+
+        /* --- Ilha de edição: o visor é um buraco que deixa a cena 3D aparecer --- */
+        .editor {
+            position: fixed;
+            inset: 0;
+            z-index: 4;
+            display: grid;
+            grid-template-columns: 210px minmax(0, 1fr) 270px;
+            grid-template-rows: 44px minmax(0, 1fr) 34vh;
+            pointer-events: none;
+            opacity: 0;
+            visibility: hidden;
+            font: 500 11px/1.4 var(--mono);
+            color: var(--cinza);
+        }
+        .ed-topo, .ed-midia, .ed-lateral, .ed-tempo, .ed-faixa { background: #101013; }
+        .ed-topo {
+            grid-column: 1 / -1;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+            padding: 0 16px;
+            border-bottom: 1px solid var(--linha);
+            white-space: nowrap;
+        }
+        .ed-topo img { display: block; height: 22px; width: auto; }
+        #ed-etapa { color: var(--rec); text-transform: uppercase; letter-spacing: .12em; }
+        .ed-midia { padding: 14px; border-right: 1px solid var(--linha); overflow: hidden; }
+        .ed-midia h4, .ed-lateral h4 {
+            margin-bottom: 12px;
+            font: inherit;
+            letter-spacing: .12em;
+            text-transform: uppercase;
+        }
+        .ed-midia div { display: flex; align-items: center; gap: 9px; padding: 7px 0; color: #d3d1cb; }
+        .ed-midia i { width: 34px; height: 20px; flex: none; border-radius: 2px; }
+        .ed-centro { display: flex; min-width: 0; min-height: 0; }
+        .ed-faixa { flex: 1 1 0; min-width: 0; }
+        .ed-visor {
+            flex: none;
+            height: 100%;
+            max-width: 100%;
+            aspect-ratio: 16 / 9;
+            box-shadow: 0 0 0 1px var(--linha);
+        }
+        .ed-lateral { padding: 14px; border-left: 1px solid var(--linha); overflow: hidden; }
+        #ed-frase {
+            min-height: 3.2em;
+            margin-bottom: 18px;
+            font: 800 24px/1.06 var(--display);
+            font-stretch: 108%;
+            letter-spacing: -.01em;
+            color: var(--branco);
+        }
+        .ed-ajuste { display: grid; grid-template-columns: 82px minmax(0, 1fr); align-items: center; gap: 8px; margin-bottom: 11px; }
+        .ed-ajuste u { position: relative; height: 2px; background: var(--linha); text-decoration: none; }
+        .ed-ajuste s {
+            position: absolute;
+            top: -4px;
+            left: 50%;
+            width: 10px;
+            height: 10px;
+            margin-left: -5px;
+            border-radius: 50%;
+            background: var(--branco);
+        }
+        .ed-ondas { display: flex; align-items: flex-end; gap: 2px; height: 64px; margin-top: 18px; }
+        .ed-ondas i { flex: 1; height: 8%; background: var(--rec); opacity: .85; }
+        .ed-tempo {
+            grid-column: 1 / -1;
+            position: relative;
+            display: grid;
+            grid-template-columns: 54px minmax(0, 1fr);
+            grid-auto-rows: minmax(0, 1fr);
+            gap: 4px 0;
+            padding: 26px 16px 12px 0;
+            border-top: 1px solid var(--linha);
+        }
+        .ed-regua {
+            position: absolute;
+            left: 54px;
+            right: 16px;
+            top: 8px;
+            height: 10px;
+            background: repeating-linear-gradient(to right, var(--linha) 0 1px, transparent 1px 2.5%);
+        }
+        .ed-rot { display: flex; align-items: center; justify-content: center; color: #d3d1cb; }
+        .ed-pista { position: relative; display: flex; min-width: 0; overflow: hidden; background: #09090b; }
+        .ed-clipe { position: relative; display: flex; flex: none; height: 100%; overflow: hidden; opacity: 0; }
+        .ed-clipe div {
+            flex: none;
+            height: 100%;
+            background-image: repeating-linear-gradient(to right, rgba(255, 255, 255, .13) 0 1px, transparent 1px 34px);
+        }
+        .ed-clipe .fora { background-color: #5a1a14; }
+        .ed-clipe b {
+            position: absolute;
+            left: 6px;
+            top: 4px;
+            max-width: calc(100% - 8px);
+            overflow: hidden;
+            white-space: nowrap;
+            font-weight: 500;
+            color: #f2f0ea;
+            z-index: 1;
+        }
+        .ed-bloco { height: 100%; overflow: hidden; background-size: 100% 100%; opacity: 0; }
+        .ed-agulha {
+            position: absolute;
+            left: 54px;
+            top: 8px;
+            bottom: 12px;
+            width: 1px;
+            background: var(--rec);
+            z-index: 2;
+        }
+        .ed-agulha::before {
+            content: "";
+            position: absolute;
+            left: -5px;
+            top: 0;
+            border: 5px solid transparent;
+            border-top: 8px solid var(--rec);
+        }
+        .ed-lamina {
+            position: absolute;
+            left: 54px;
+            top: 18px;
+            bottom: 12px;
+            width: 2px;
+            background: var(--branco);
+            box-shadow: 0 0 10px var(--branco);
+            opacity: 0;
+            z-index: 2;
+        }
+        .ed-exporta {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: min(380px, calc(100% - 32px));
+            padding: 18px;
+            background: #000;
+            border: 1px solid var(--linha);
+            color: var(--branco);
+            opacity: 0;
+            transform: translate(-50%, -50%);
+            z-index: 3;
+        }
+        .ed-exporta u { display: block; height: 3px; margin-top: 10px; background: var(--linha); text-decoration: none; }
+        .ed-exporta s { display: block; width: 0; height: 100%; background: var(--rec); }
+
+        /* --- Conteúdo depois do filme --- */
+        .folha { position: relative; z-index: 6; background: var(--preto); }
+
+        #servicos { padding: 16vh 6vw 12vh; border-top: 1px solid var(--linha); }
+
+        .rotulo {
+            font: 500 11px/1 var(--mono);
+            letter-spacing: .12em;
+            text-transform: uppercase;
+            color: var(--rec);
+            margin-bottom: 20px;
+        }
+
+        .folha h2 {
+            font-size: clamp(38px, 6.4vw, 104px);
+            line-height: .94;
+            font-weight: 800;
+            font-stretch: 112%;
+            letter-spacing: -.025em;
+            max-width: 14em;
+            margin-bottom: 9vh;
+        }
+
+        .lista { list-style: none; border-top: 1px solid var(--linha); }
+        .lista li {
+            display: grid;
+            grid-template-columns: 64px minmax(0, 1.1fr) minmax(0, 1fr);
+            gap: 20px;
+            align-items: baseline;
+            padding: 28px 0;
+            border-bottom: 1px solid var(--linha);
+            transition: padding-left .3s, color .3s;
+        }
+        .lista li:hover { padding-left: 14px; color: var(--rec); }
+        .lista span { font: 500 12px/1 var(--mono); color: var(--cinza); }
+        .lista h3 {
+            font-size: clamp(25px, 3.1vw, 46px);
+            line-height: 1.04;
+            font-weight: 700;
+            font-stretch: 108%;
+            letter-spacing: -.015em;
+        }
+        .lista p { font-size: 16px; line-height: 1.5; color: var(--cinza); }
+
+        .etapas {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 1px;
+            background: var(--linha);
+            border-top: 1px solid var(--linha);
+            border-bottom: 1px solid var(--linha);
+        }
+        .etapas div { background: var(--preto); padding: 8vh 6vw; }
+        .etapas b {
+            display: block;
+            margin-bottom: 14px;
+            font-size: 27px;
+            font-weight: 700;
+            font-stretch: 108%;
+        }
+        .etapas p { font-size: 16px; line-height: 1.5; color: var(--cinza); }
+
+        #contato { padding: 18vh 6vw 7vh; }
+        #contato h2 { margin-bottom: 24px; }
+        .logo-contato { display: block; width: min(300px, 62vw); height: auto; margin-bottom: 11vh; }
+        .convite { font-size: 19px; line-height: 1.45; color: #d3d1cb; margin-bottom: 32px; }
+        .botao {
+            display: inline-block;
+            padding: 20px 30px;
+            background: var(--rec);
+            color: #0b0605;
+            font-size: 17px;
+            font-weight: 700;
+            text-decoration: none;
+            transition: background .2s;
+        }
+        .botao:hover { background: var(--branco); }
+        .botao:focus-visible { outline: 2px solid var(--branco); outline-offset: 3px; }
+
+        .rodape {
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-top: 16vh;
+            padding-top: 20px;
+            border-top: 1px solid var(--linha);
+            font: 500 11px/1.4 var(--mono);
+            letter-spacing: .08em;
+            text-transform: uppercase;
+            color: var(--cinza);
+        }
+
+        /* Sem WebGL: os capítulos viram texto corrido */
+        .sem-3d #gl, .sem-3d .hud, .sem-3d .tarjas, .sem-3d .etiquetas, .sem-3d .quadro, .sem-3d .editor { display: none; }
+        .sem-3d #filme { height: auto; padding: 14vh 6vw; }
+        .sem-3d .capitulos { position: static; }
+        .sem-3d .cap, .sem-3d .abertura, .sem-3d .final {
+            position: static;
+            max-width: 720px;
+            margin-bottom: 9vh;
+            opacity: 1;
+            visibility: visible;
+            text-align: left;
+            display: block;
+        }
+
+        @media (max-width: 760px) {
+            .hud-topo, .hud-base { left: 16px; right: 16px; }
+            .hud-topo { top: 14px; }
+            .hud-base { bottom: 14px; }
+            .cantos, .regua, .hud-base .some { display: none; }
+            .hud-acoes { gap: 12px; font-size: 10px; letter-spacing: .04em; }
+            .rec { display: none; }
+            #filme { height: 900vh; }
+            .cap, .cap.esq, .cap.dir, .cap.alto {
+                left: 16px;
+                right: 16px;
+                top: auto;
+                bottom: 54px;
+                max-width: none;
+            }
+            .cap { padding: 16px 18px; }
+            .cap h2 { font-size: 32px; margin-bottom: 8px; }
+            .cap p { font-size: 15px; }
+            .abertura { left: 16px; right: 16px; bottom: 56px; }
+            .abertura p { font-size: 16px; margin-top: 16px; }
+            .abertura h1 span + span { -webkit-text-stroke-width: 1px; }
+            .etq .txt, .etq .fio { display: none; }
+            .quadro { inset: 56px 16px 30vh; font-size: 10px; }
+            .editor { grid-template-columns: minmax(0, 1fr); grid-template-rows: 44px auto minmax(0, 1fr) 30vh; }
+            .ed-midia { display: none; }
+            .ed-centro { grid-row: 2; }
+            .ed-visor { width: 100%; height: auto; }
+            .ed-faixa { display: none; }
+            .ed-lateral { grid-row: 3; border: 0; padding: 12px 16px; }
+            .marca img { height: 24px; }
+            .ed-topo img { height: 18px; }
+            #ed-frase { min-height: 0; font-size: 22px; margin-bottom: 10px; }
+            .ed-ondas { height: 34px; margin-top: 8px; }
+            .ed-tempo { grid-template-columns: 34px minmax(0, 1fr); padding-right: 10px; }
+            .ed-regua, .ed-agulha, .ed-lamina { left: 34px; }
+            .ed-regua { right: 10px; }
+            .tarjas i { height: 7vh; }
+            #servicos { padding: 11vh 16px 9vh; }
+            .lista li { grid-template-columns: 34px minmax(0, 1fr); gap: 8px 10px; padding: 22px 0; }
+            .lista p { grid-column: 2; }
+            .etapas { grid-template-columns: minmax(0, 1fr); }
+            .etapas div { padding: 34px 16px; }
+            #contato { padding: 12vh 16px 28px; }
+            .botao { display: block; text-align: center; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .rec i { animation: none; }
+            .lista li { transition: none; }
+        }
+    </style>
+
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+        }
+    }
+    </script>
+</head>
+<body>
+
+    <canvas id="gl" aria-hidden="true"></canvas>
+
+    <div class="tarjas" aria-hidden="true"><i></i><i></i></div>
+
+    <div class="hud" id="hud">
+        <div class="cantos" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <div class="regua" aria-hidden="true"><i id="regua"></i></div>
+        <div class="hud-topo">
+            <a class="marca" href="#filme"><img src="assets/logo-horizontal.png" alt="Mídia do Urso"></a>
+            <div class="hud-acoes">
+                <div class="rec" aria-hidden="true"><i></i><span id="tc">00:00:00:00</span></div>
+                <button id="som" type="button" aria-pressed="false">Som off</button>
+                <a href="#servicos">Serviços</a>
+                <a href="#contato">Orçamento</a>
+            </div>
+        </div>
+        <div class="hud-base" aria-hidden="true">
+            <span id="cena">Cena 01</span>
+            <span class="some" id="exposicao">T2.8 &nbsp; 1/48 &nbsp; ISO 800 &nbsp; 5600K</span>
+        </div>
+    </div>
+
+    <div class="capitulos">
+        <div class="abertura" data-a="-1" data-b=".058">
+            <h1><span>A imagem</span><span>por dentro</span></h1>
+            <p>Forte na imagem, gigante na entrega.</p>
+            <div class="dica">Role devagar · clique no urso</div>
+        </div>
+
+        <article class="cap dir" data-a=".1" data-b=".3">
+            <small>A câmera</small>
+            <h2>Abrimos tudo pra você ver.</h2>
+            <p>Cada peça trabalha pela imagem da sua empresa.</p>
+        </article>
+
+        <article class="cap esq" data-h="1" data-a=".05" data-b=".46">
+            <small>Gravando · Entrevista</small>
+            <h2>O Urso está no comando.</h2>
+        </article>
+
+        <article class="cap esq" data-h="1" data-a=".54" data-b=".94">
+            <small>O que a câmera vê</small>
+            <h2>Quem fala por você convence.</h2>
+        </article>
+
+        <article class="cap esq" data-a=".385" data-b=".42">
+            <small>A lente</small>
+            <h2>Foco no que vende.</h2>
+        </article>
+
+        <article class="cap alto" data-a=".44" data-b=".482">
+            <h2>Segura, que vai entrar luz.</h2>
+        </article>
+
+        <article class="cap esq" data-a=".515" data-b=".572">
+            <small>O pixel</small>
+            <h2>Milhões de pixels. Uma mensagem.</h2>
+        </article>
+
+        <article class="cap dir" data-a=".595" data-b=".66">
+            <small>O drone</small>
+            <h2>Agora o Urso voa.</h2>
+            <p id="dica-piloto">Mexa o mouse: quem pilota é você.</p>
+        </article>
+
+        <article class="cap esq" data-a=".675" data-b=".79">
+            <small>Por dentro do voo</small>
+            <h2>Do alto, tudo fica gigante.</h2>
+        </article>
+
+        <article class="cap dir" data-h="2" data-a=".06" data-b=".36">
+            <small>Gravando · Aéreas</small>
+            <h2>Missão: sua empresa.</h2>
+        </article>
+
+        <article class="cap esq" data-h="2" data-a=".46" data-b=".94">
+            <small>O que o drone vê</small>
+            <h2>Do tamanho que ela é.</h2>
+        </article>
+
+        <div class="final" data-a=".95" data-b="2">
+            <h2>A próxima tomada é sua.</h2>
+            <p>Forte na imagem, gigante na entrega.</p>
+            <a class="botao" href="#contato">Pedir orçamento</a>
+        </div>
+    </div>
+
+    <div class="grr" id="grr" aria-hidden="true">GRRR!</div>
+
+    <div class="etiquetas" id="etiquetas" aria-hidden="true"></div>
+
+    <div class="quadro" id="quadro" aria-hidden="true">
+        <span id="q-esq">Rec</span>
+        <span id="q-dir"></span>
+    </div>
+
+    <div class="editor" id="editor" aria-hidden="true">
+        <div class="ed-topo">
+            <img src="assets/logo-horizontal.png" alt="">
+            <span id="ed-etapa">Decupagem</span>
+            <span id="ed-tc">00:00:00:00</span>
+        </div>
+        <div class="ed-midia">
+            <h4>Material gravado</h4>
+            <div><i style="background:#8a5532"></i>Entrevista</div>
+            <div><i style="background:#2f6470"></i>Aérea da fábrica</div>
+            <div><i style="background:#6a3560"></i>Produto</div>
+            <div><i style="background:#47682f"></i>Drone</div>
+        </div>
+        <div class="ed-centro">
+            <div class="ed-faixa"></div>
+            <div class="ed-visor" id="ed-visor"></div>
+            <div class="ed-faixa"></div>
+        </div>
+        <div class="ed-lateral">
+            <div id="ed-frase"></div>
+            <h4>Cor</h4>
+            <div class="ed-ajuste">Contraste<u><s id="ed-a1"></s></u></div>
+            <div class="ed-ajuste">Saturação<u><s id="ed-a2"></s></u></div>
+            <div class="ed-ajuste">Temperatura<u><s id="ed-a3"></s></u></div>
+            <div class="ed-ondas" id="ed-ondas"></div>
+        </div>
+        <div class="ed-tempo" id="ed-tempo">
+            <div class="ed-regua"></div>
+            <div class="ed-agulha" id="ed-agulha"></div>
+            <div class="ed-lamina" id="ed-lamina"></div>
+            <div class="ed-rot">V2</div><div class="ed-pista" id="ed-v2"></div>
+            <div class="ed-rot">V1</div><div class="ed-pista" id="ed-v1"></div>
+            <div class="ed-rot">A1</div><div class="ed-pista" id="ed-a1p"></div>
+            <div class="ed-exporta" id="ed-exporta"><span id="ed-exp-txt">Exportando filme final</span><u><s id="ed-exp"></s></u></div>
+        </div>
+    </div>
+
+    <main>
+        <section id="filme" aria-label="Filme interativo controlado pelo scroll"></section>
+
+        <div class="folha">
+            <section id="servicos">
+                <div class="rotulo">Para empresas</div>
+                <h2>O que o Urso faz.</h2>
+                <ul class="lista">
+                    <li><span>01</span><h3>Filme institucional</h3><p>Sua empresa contada do jeito certo.</p></li>
+                    <li><span>02</span><h3>Campanhas publicitárias</h3><p>Para vender nos primeiros segundos.</p></li>
+                    <li><span>03</span><h3>Imagens aéreas</h3><p>Fábricas e obras em escala real.</p></li>
+                    <li><span>04</span><h3>Conteúdo recorrente</h3><p>Redes ativas todo mês.</p></li>
+                    <li><span>05</span><h3>Eventos corporativos</h3><p>Feiras e convenções que viram venda.</p></li>
+                    <li><span>06</span><h3>Comunicação interna</h3><p>O time todo na mesma mensagem.</p></li>
+                </ul>
+            </section>
+
+            <section class="etapas" aria-label="Como trabalhamos">
+                <div><b>1. Diagnóstico</b><p>Entendemos o que o vídeo precisa vender.</p></div>
+                <div><b>2. Produção</b><p>Gravamos sem travar a sua rotina.</p></div>
+                <div><b>3. Entrega</b><p>Pronto para cada canal.</p></div>
+            </section>
+
+            <section id="contato">
+                <img class="logo-contato" src="assets/logo-completo.png" alt="Mídia do Urso. Forte na imagem, gigante na entrega.">
+                <div class="rotulo">Vamos conversar</div>
+                <h2>Bora gravar sua empresa?</h2>
+                <p class="convite">Conta o objetivo. A gente manda a proposta.</p>
+                <a class="botao" href="mailto:contato@midiadourso.com.br?subject=Or%C3%A7amento%20de%20v%C3%ADdeo%20para%20minha%20empresa">Pedir orçamento</a>
+                <div class="rodape">
+                    <span>Forte na imagem, gigante na entrega</span>
+                    <span>contato@midiadourso.com.br</span>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <script type="module">
+        // Sem WebGL ou sem CDN a página continua legível como texto
+        const sem3D = () => document.documentElement.classList.add('sem-3d');
+        try {
+            const THREE = await import('three');
+            const { RoundedBoxGeometry } = await import('three/addons/geometries/RoundedBoxGeometry.js');
+            const { EffectComposer } = await import('three/addons/postprocessing/EffectComposer.js');
+            const { RenderPass } = await import('three/addons/postprocessing/RenderPass.js');
+            const { UnrealBloomPass } = await import('three/addons/postprocessing/UnrealBloomPass.js');
+            const { OutputPass } = await import('three/addons/postprocessing/OutputPass.js');
+            const { ShaderPass } = await import('three/addons/postprocessing/ShaderPass.js');
+            const { MeshSurfaceSampler } = await import('three/addons/math/MeshSurfaceSampler.js');
+            iniciar({ THREE, RoundedBoxGeometry, EffectComposer, RenderPass, UnrealBloomPass, OutputPass, ShaderPass, MeshSurfaceSampler });
+        } catch (erro) {
+            console.error(erro);
+            sem3D();
+        }
+
+        function iniciar({ THREE, RoundedBoxGeometry, EffectComposer, RenderPass, UnrealBloomPass, OutputPass, ShaderPass, MeshSurfaceSampler }) {
+            const movimentoReduzido = matchMedia('(prefers-reduced-motion: reduce)').matches;
+            const celular = innerWidth < 760;
+            const dpr = Math.min(devicePixelRatio, celular ? 1.5 : 2);
+
+            // --- Utilitários de tempo ---
+            const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+            const faixa = (v, a, b) => clamp((v - a) / (b - a));
+            const suave = t => t * t * (3 - 2 * t);
+            const suaviza = (v, a, b) => suave(faixa(v, a, b));
+            const janela = (v, a, b, c, d) => suaviza(v, a, b) * (1 - suaviza(v, c, d));
+
+            // --- Renderer ---
+            const canvas = document.getElementById('gl');
+            const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+            renderer.setPixelRatio(dpr);
+            renderer.setSize(innerWidth, innerHeight);
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.05;
+
+            const planoScan = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1000);
+            renderer.clippingPlanes = [planoScan];
+
+            const cena = new THREE.Scene();
+            cena.background = new THREE.Color(0x050506);
+            const camera = new THREE.PerspectiveCamera(28, innerWidth / innerHeight, .05, 200);
+
+            // Estúdio virtual: softboxes que só existem nos reflexos do metal
+            const pmrem = new THREE.PMREMGenerator(renderer);
+            const estudio = new THREE.Scene();
+            estudio.background = new THREE.Color(0x020203);
+            const softbox = (w, h, cor, forca, x, y, z) => {
+                const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(cor).multiplyScalar(forca), side: THREE.DoubleSide }));
+                m.position.set(x, y, z);
+                m.lookAt(0, 0, 0);
+                estudio.add(m);
+            };
+            softbox(14, 3, 0xffffff, 3, 0, 11, 2);
+            softbox(2, 14, 0xffd9b0, 8, -12, 1, 5);
+            softbox(2, 14, 0xbdd4ff, 7, 12, 2, -3);
+            softbox(10, 1.2, 0xffffff, 5, 2, -9, 8);
+            softbox(6, 6, 0xff5a3c, 1.1, -3, 3, -12);
+            cena.environment = pmrem.fromScene(estudio, .03).texture;
+
+            const luzChave = new THREE.DirectionalLight(0xfff1e0, 2.4);
+            luzChave.position.set(5, 8, 7);
+            const luzRecorte = new THREE.DirectionalLight(0x9dbcff, 2);
+            luzRecorte.position.set(-6, 2, -8);
+            cena.add(luzChave, luzRecorte);
+
+            // --- Texturas desenhadas em código ---
+            const telaCanvas = (w, h, desenha) => {
+                const c = document.createElement('canvas');
+                c.width = w; c.height = h;
+                desenha(c.getContext('2d'), w, h);
+                const t = new THREE.CanvasTexture(c);
+                t.colorSpace = THREE.SRGBColorSpace;
+                t.anisotropy = 8;
+                return t;
+            };
+
+            const ruidoTex = telaCanvas(256, 256, (g, w, h) => {
+                const d = g.createImageData(w, h);
+                for (let i = 0; i < d.data.length; i += 4) {
+                    const v = 110 + Math.random() * 60;
+                    d.data[i] = d.data[i + 1] = d.data[i + 2] = v;
+                    d.data[i + 3] = 255;
+                }
+                g.putImageData(d, 0, 0);
+            });
+            ruidoTex.colorSpace = THREE.NoColorSpace;
+            ruidoTex.wrapS = ruidoTex.wrapT = THREE.RepeatWrapping;
+            ruidoTex.repeat.set(3, 3);
+
+            // Placa de circuito: trilhas ortogonais, usadas também como emissivo
+            const pcbMapas = () => {
+                const trilhas = (g, w, h, cor, base) => {
+                    g.fillStyle = base;
+                    g.fillRect(0, 0, w, h);
+                    g.strokeStyle = cor;
+                    g.fillStyle = cor;
+                    g.lineWidth = 1.6;
+                    for (let i = 0; i < 150; i++) {
+                        let x = Math.random() * w, y = Math.random() * h;
+                        g.beginPath();
+                        g.moveTo(x, y);
+                        for (let s = 0; s < 5; s++) {
+                            const d = (40 + Math.random() * 120) * (Math.random() < .5 ? -1 : 1);
+                            if (s % 2) y += d; else x += d;
+                            g.lineTo(x, y);
+                        }
+                        g.stroke();
+                        g.beginPath();
+                        g.arc(x, y, 3, 0, 7);
+                        g.fill();
+                    }
+                };
+                const semente = telaCanvas(512, 512, (g, w, h) => trilhas(g, w, h, '#c7a052', '#07150f'));
+                const brilho = telaCanvas(512, 512, (g, w, h) => g.drawImage(semente.image, 0, 0));
+                const e = brilho.image.getContext('2d');
+                const d = e.getImageData(0, 0, 512, 512);
+                for (let i = 0; i < d.data.length; i += 4) {
+                    const on = d.data[i] > 60;
+                    d.data[i] = on ? 255 : 0; d.data[i + 1] = on ? 70 : 0; d.data[i + 2] = on ? 36 : 0;
+                }
+                e.putImageData(d, 0, 0);
+                brilho.needsUpdate = true;
+                return { mapa: semente, brilho };
+            };
+            const pcb = pcbMapas();
+
+            const carbonoTex = telaCanvas(128, 128, (g, w, h) => {
+                g.fillStyle = '#0a0a0b';
+                g.fillRect(0, 0, w, h);
+                for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+                    g.fillStyle = (x + y) % 2 ? '#26262a' : '#141416';
+                    g.fillRect(x * 16, y * 16, 16, 16);
+                }
+            });
+            carbonoTex.wrapS = carbonoTex.wrapT = THREE.RepeatWrapping;
+            carbonoTex.repeat.set(10, 2);
+
+            const sensorTex = telaCanvas(512, 512, (g, w, h) => {
+                const cores = ['#6d1414', '#146d2a', '#14306d'];
+                for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
+                    g.fillStyle = cores[(x % 2) + (y % 2)];
+                    g.fillRect(x * 8, y * 8, 7, 7);
+                }
+            });
+
+            const escalaTex = telaCanvas(2048, 128, (g, w, h) => {
+                g.fillStyle = '#0c0c0d';
+                g.fillRect(0, 0, w, h);
+                g.fillStyle = '#e8e6df';
+                g.font = '600 44px Arial';
+                g.textAlign = 'center';
+                ['T2', '2.8', '4', '5.6', '8', '11', '16', '22'].forEach((n, i) => {
+                    const x = (i + .5) * w / 8;
+                    g.fillText(n, x, 62);
+                    g.fillRect(x - 2, 78, 4, 36);
+                });
+                for (let i = 0; i < 80; i++) g.fillRect(i * w / 80, 96, 2, 18);
+            });
+            escalaTex.wrapS = THREE.RepeatWrapping;
+
+            const estriasTex = telaCanvas(512, 8, (g, w, h) => {
+                for (let x = 0; x < 64; x++) {
+                    g.fillStyle = x % 2 ? '#111' : '#eee';
+                    g.fillRect(x * 8, 0, 8, h);
+                }
+            });
+            estriasTex.colorSpace = THREE.NoColorSpace;
+            estriasTex.wrapS = THREE.RepeatWrapping;
+            estriasTex.repeat.set(5, 1);
+
+            const monitorTex = telaCanvas(640, 400, (g, w, h) => {
+                const ceu = g.createLinearGradient(0, 0, 0, h);
+                ceu.addColorStop(0, '#20242e');
+                ceu.addColorStop(.6, '#c96f3b');
+                ceu.addColorStop(.72, '#ffd08a');
+                g.fillStyle = ceu;
+                g.fillRect(0, 0, w, h);
+                g.fillStyle = '#0b0d12';
+                g.beginPath();
+                g.moveTo(0, h);
+                for (let x = 0; x <= w; x += 40) g.lineTo(x, 270 + Math.sin(x * .013) * 34 + Math.sin(x * .04) * 12);
+                g.lineTo(w, h);
+                g.fill();
+                g.strokeStyle = 'rgba(255,255,255,.75)';
+                g.lineWidth = 2;
+                g.strokeRect(40, 40, w - 80, h - 80);
+                g.fillStyle = '#ff3b24';
+                g.beginPath();
+                g.arc(70, 72, 9, 0, 7);
+                g.fill();
+                g.fillStyle = '#fff';
+                g.font = '500 22px monospace';
+                g.fillText('REC', 88, 80);
+                g.fillText('T2.8  1/48', w - 200, 80);
+            });
+
+            // --- Materiais ---
+            const casco = new THREE.MeshStandardMaterial({ color: 0x17171a, metalness: .7, roughness: .52, bumpMap: ruidoTex, bumpScale: .35 });
+            const borracha = new THREE.MeshStandardMaterial({ color: 0x0c0c0e, metalness: .1, roughness: .82 });
+            const aluminio = new THREE.MeshStandardMaterial({ color: 0xa2a3a6, metalness: 1, roughness: .28 });
+            const grafite = new THREE.MeshStandardMaterial({ color: 0x3a3b40, metalness: 1, roughness: .36 });
+            const cobre = new THREE.MeshStandardMaterial({ color: 0xc27a42, metalness: 1, roughness: .32 });
+            const ouro = new THREE.MeshStandardMaterial({ color: 0xd4ae59, metalness: 1, roughness: .3 });
+            const vermelho = new THREE.MeshStandardMaterial({ color: 0x220403, emissive: 0xff3b24, emissiveIntensity: 2.4 });
+            const verde = new THREE.MeshStandardMaterial({ color: 0x021a0a, emissive: 0x32ff78, emissiveIntensity: 2.4 });
+            const carbono = new THREE.MeshStandardMaterial({ map: carbonoTex, metalness: .3, roughness: .56 });
+            const cascaDrone = new THREE.MeshStandardMaterial({ color: 0xc4c6ca, metalness: .15, roughness: .42 });
+            const placa = new THREE.MeshStandardMaterial({ map: pcb.mapa, emissiveMap: pcb.brilho, emissive: 0xffffff, emissiveIntensity: 0, metalness: .4, roughness: .5 });
+            const chip = new THREE.MeshStandardMaterial({ color: 0x08080a, metalness: .5, roughness: .25 });
+            const vidro = new THREE.MeshPhysicalMaterial({
+                color: 0xcfe0ff, metalness: 0, roughness: .03, transparent: true, opacity: .2, depthWrite: false,
+                clearcoat: 1, iridescence: 1, iridescenceIOR: 1.6, iridescenceThicknessRange: [180, 520],
+                envMapIntensity: 2.4, side: THREE.DoubleSide
+            });
+            const sensorMat = new THREE.MeshPhysicalMaterial({
+                map: sensorTex, metalness: 1, roughness: .16, iridescence: 1, iridescenceIOR: 2,
+                iridescenceThicknessRange: [200, 700], emissive: 0xffffff, emissiveMap: sensorTex, emissiveIntensity: .2
+            });
+
+            const canon = { caixa: (w, h, d, r, mat) => new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2.01, h / 2.01, d / 2.01)), mat) };
+            const caixa = canon.caixa;
+            const cilindro = (ra, rb, h, mat, seg = 48) => new THREE.Mesh(new THREE.CylinderGeometry(ra, rb, h, seg), mat);
+            const eixoZ = m => { m.rotation.x = Math.PI / 2; return m; };
+            const em = (m, x, y, z) => { m.position.set(x, y, z); return m; };
+
+            // Sólido de revolução em torno do eixo óptico (+z)
+            const revolucao = (perfil, mat, inicio = 0, arco = Math.PI * 2) => {
+                const g = new THREE.LatheGeometry(perfil.map(([r, z]) => new THREE.Vector2(r, z)), 96, inicio, arco);
+                g.rotateX(Math.PI / 2);
+                return new THREE.Mesh(g, mat);
+            };
+
+            const parafusos = (pai, pontos, r = .022) => pontos.forEach(([x, y, z, ex = 'x']) => {
+                const p = cilindro(r, r, .02, aluminio, 12);
+                p.position.set(x, y, z);
+                if (ex === 'x') p.rotation.z = Math.PI / 2;
+                if (ex === 'z') p.rotation.x = Math.PI / 2;
+                pai.add(p);
+            });
+
+            const pecas = lista => (o, off, a, b, giro) => {
+                lista.push({ o, base: o.position.clone(), off: new THREE.Vector3(...off), a, b, giro, rot: o.rotation.clone() });
+                return o;
+            };
+            const abre = (lista, e) => lista.forEach(q => {
+                const t = suave(faixa(e, q.a, q.b));
+                q.o.position.copy(q.base).addScaledVector(q.off, t);
+                if (q.giro) {
+                    q.o.rotation.set(q.rot.x + q.giro[0] * t, q.rot.y + q.giro[1] * t, q.rot.z + q.giro[2] * t);
+                }
+            });
+
+            // Etiquetas: âncora 3D + texto HTML com fio até a peça
+            const camadaEtq = document.getElementById('etiquetas');
+            const etiquetas = [];
+            const etiqueta = (pai, pos, titulo, sub, a, b, dx, dy) => {
+                const ancora = new THREE.Object3D();
+                ancora.position.set(...pos);
+                pai.add(ancora);
+                const el = document.createElement('div');
+                el.className = 'etq';
+                const comp = Math.hypot(dx, dy);
+                const ang = Math.atan2(dy, dx) * 180 / Math.PI;
+                el.innerHTML = `<i class="fio" style="width:${comp}px;transform:rotate(${ang}deg)"></i><i class="ponto"></i>
+                    <div class="txt" style="left:${dx < 0 ? dx - 208 : dx + 8}px;top:${dy - 10}px;text-align:${dx < 0 ? 'right' : 'left'}"><b>${titulo}</b>${sub}</div>`;
+                camadaEtq.append(el);
+                etiquetas.push({ ancora, el, a, b });
+            };
+
+            // ==========================================================
+            // CÂMERA DE CINEMA
+            // ==========================================================
+            const camRaiz = new THREE.Group();
+            cena.add(camRaiz);
+            const partesCam = [];
+            const pCam = pecas(partesCam);
+
+            // Tampa frontal com furo real: é por ele que a luz (e o público) passa
+            const frenteForma = new THREE.Shape();
+            frenteForma.moveTo(-.82, -.87); frenteForma.lineTo(.82, -.87); frenteForma.lineTo(.82, .87); frenteForma.lineTo(-.82, .87);
+            const furo = new THREE.Path();
+            furo.absarc(0, 0, .56, 0, Math.PI * 2, true);
+            frenteForma.holes.push(furo);
+            const frente = new THREE.Mesh(new THREE.ExtrudeGeometry(frenteForma, { depth: .09, bevelEnabled: true, bevelSize: .015, bevelThickness: .015, bevelSegments: 2, curveSegments: 48 }), casco);
+            frente.position.z = 1.12;
+            camRaiz.add(frente);
+            const mount = revolucao([[.56, 0], [.68, 0], [.68, .05], [.62, .07], [.56, .07]], aluminio);
+            mount.position.z = .1;
+            frente.add(mount);
+            parafusos(frente, [[-.7, -.74, .11, 'z'], [.7, -.74, .11, 'z'], [-.7, .74, .11, 'z'], [.7, .74, .11, 'z']]);
+
+            const lateral = lado => {
+                const g = new THREE.Group();
+                g.add(caixa(.07, 1.7, 2.3, .03, casco));
+                // Saídas de ar
+                for (let i = 0; i < 9; i++) g.add(em(caixa(.02, .9, .04, .01, borracha), lado * .036, .1, -1 + i * .09));
+                parafusos(g, [[lado * .04, .76, -1.05], [lado * .04, .76, 1.05], [lado * .04, -.76, -1.05], [lado * .04, -.76, 1.05]]);
+                g.position.x = lado * .84;
+                return g;
+            };
+            const ladoE = lateral(-1);
+            const ladoD = lateral(1);
+            ladoE.add(em(caixa(.04, .36, .62, .02, borracha), -.05, -.34, .5));
+            for (let i = 0; i < 4; i++) ladoE.add(em(cilindro(.04, .04, .03, i === 0 ? vermelho : aluminio, 20), -.078, -.34, .28 + i * .15)).children.at(-1).rotation.z = Math.PI / 2;
+            camRaiz.add(ladoE, ladoD);
+            pCam(ladoE, [-3.2, 0, 0], .0, .32);
+            pCam(ladoD, [3.2, 0, 0], .0, .32);
+
+            const tampoAlto = caixa(1.74, .07, 2.3, .03, casco);
+            tampoAlto.position.y = .88;
+            for (let i = 0; i < 4; i++) tampoAlto.add(em(cilindro(.05, .05, .03, grafite, 6), -.5 + i * .34, .05, -.8));
+            const tampoBaixo = caixa(1.74, .07, 2.3, .03, casco);
+            tampoBaixo.position.y = -.88;
+            tampoBaixo.add(em(cilindro(.14, .14, .03, aluminio), 0, -.05, .1));
+            camRaiz.add(tampoAlto, tampoBaixo);
+            pCam(tampoAlto, [0, 2.2, 0], .08, .36);
+            pCam(tampoBaixo, [0, -2.5, 0], .08, .36);
+
+            // Alça superior
+            const alca = new THREE.Group();
+            alca.position.y = 1;
+            alca.add(em(caixa(.16, .34, .16, .04, borracha), 0, .1, .75));
+            alca.add(em(caixa(.16, .34, .16, .04, borracha), 0, .1, -.75));
+            alca.add(em(caixa(.2, .1, 1.9, .05, borracha), 0, .32, 0));
+            camRaiz.add(alca);
+            pCam(alca, [0, 3.3, 0], .12, .42);
+
+            // Monitor articulado
+            const monitor = new THREE.Group();
+            monitor.position.set(-1.15, .58, .35);
+            monitor.add(caixa(.09, .62, .98, .03, casco));
+            const telaLcd = new THREE.Mesh(new THREE.PlaneGeometry(.88, .54), new THREE.MeshBasicMaterial({ map: monitorTex, toneMapped: false }));
+            telaLcd.rotation.y = -Math.PI / 2;
+            telaLcd.position.x = -.047;
+            monitor.add(telaLcd);
+            camRaiz.add(monitor);
+            pCam(monitor, [-2.6, 1.3, 1.4], .1, .4, [0, 2.2, 0]);
+
+            // Parte traseira e bateria
+            const traseira = caixa(1.74, 1.74, .09, .03, casco);
+            traseira.position.z = -1.17;
+            [[-.5, .5], [-.2, .5], [.1, .5]].forEach(([x, y]) => traseira.add(eixoZ(em(cilindro(.08, .08, .08, ouro, 24), x, y, -.07))));
+            [[-.5, .15], [-.2, .15]].forEach(([x, y]) => traseira.add(em(caixa(.2, .13, .05, .02, grafite), x, y, -.06)));
+            camRaiz.add(traseira);
+            pCam(traseira, [0, 0, -2.5], .22, .5);
+
+            const bateria = new THREE.Group();
+            bateria.position.z = -1.48;
+            bateria.add(caixa(1.15, 1.45, .5, .07, borracha));
+            bateria.add(em(caixa(.5, .08, .02, .01, verde), 0, -.5, -.26));
+            for (let i = 0; i < 4; i++) bateria.add(em(caixa(.92, .07, .02, .01, grafite), 0, .55 - i * .13, -.255));
+            camRaiz.add(bateria);
+            pCam(bateria, [0, 0, -4.6], .3, .6);
+
+            // SSD que desliza para fora
+            const ssd = new THREE.Group();
+            ssd.position.set(.55, -.32, -.65);
+            ssd.add(caixa(.5, .2, .78, .03, aluminio));
+            ssd.add(em(caixa(.42, .01, .55, .005, vermelho), 0, .104, 0));
+            camRaiz.add(ssd);
+            pCam(ssd, [4.3, -1.3, -.4], .3, .6);
+
+            // Placas internas, empilhadas ao longo do eixo óptico
+            const placaBase = (w = 1.42, h = 1.42) => {
+                const g = new THREE.Group();
+                g.add(caixa(w, h, .035, .012, placa));
+                return g;
+            };
+
+            const sensorMod = placaBase();
+            sensorMod.position.z = .9;
+            const sensorChapa = em(caixa(.72, .46, .03, .006, grafite), 0, 0, .03);
+            const sensorPlano = new THREE.Mesh(new THREE.PlaneGeometry(.62, .38), sensorMat);
+            sensorPlano.position.set(0, 0, .05);
+            sensorMod.add(sensorChapa, sensorPlano);
+            parafusos(sensorMod, [[-.6, .6, .03, 'z'], [.6, .6, .03, 'z'], [-.6, -.6, .03, 'z'], [.6, -.6, .03, 'z']]);
+            camRaiz.add(sensorMod);
+            pCam(sensorMod, [0, 0, 2.3], .05, .35);
+            pCam(frente, [0, 0, 3.7], .02, .32);
+
+            const processador = placaBase();
+            processador.position.z = .42;
+            processador.add(em(caixa(.5, .5, .05, .01, chip), .1, .08, .04));
+            processador.add(em(caixa(.42, .03, .4, .01, ouro), .1, .08, .068)).children.at(-1).scale.z = .1;
+            [[-.5, .4], [-.5, .1], [-.5, -.2], [.42, -.5], [.1, -.5]].forEach(([x, y]) => processador.add(em(caixa(.2, .13, .04, .008, chip), x, y, .04)));
+            for (let i = 0; i < 12; i++) processador.add(eixoZ(em(cilindro(.035, .035, .09, aluminio, 12), -.2 + i * .05, .56, .06)));
+            camRaiz.add(processador);
+            pCam(processador, [0, 0, .9], .05, .35);
+
+            const dissipador = new THREE.Group();
+            dissipador.position.z = -.08;
+            dissipador.add(caixa(1.3, 1.3, .08, .02, cobre));
+            for (let i = 0; i < 15; i++) dissipador.add(em(caixa(.05, 1.26, .34, .008, cobre), -.63 + i * .09, 0, -.2));
+            camRaiz.add(dissipador);
+            pCam(dissipador, [0, 0, -.7], .05, .35);
+
+            const ventoinha = new THREE.Group();
+            ventoinha.position.z = -.62;
+            ventoinha.add(eixoZ(new THREE.Mesh(new THREE.TorusGeometry(.5, .05, 12, 64).rotateX(Math.PI / 2), grafite)));
+            ventoinha.add(eixoZ(cilindro(.15, .15, .13, grafite)));
+            const helice = new THREE.Group();
+            for (let i = 0; i < 9; i++) {
+                const p = new THREE.Group();
+                p.rotation.z = i / 9 * Math.PI * 2;
+                const l = em(caixa(.13, .36, .012, .005, borracha), 0, .3, 0);
+                l.rotation.y = .5;
+                p.add(l);
+                helice.add(p);
+            }
+            ventoinha.add(helice);
+            camRaiz.add(ventoinha);
+            pCam(ventoinha, [0, 0, -1.65], .1, .4);
+
+            // Marca nos próprios equipamentos
+            const ursoTex = new THREE.TextureLoader().load('data:image/png;base64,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');
+            ursoTex.colorSpace = THREE.SRGBColorSpace;
+            ursoTex.anisotropy = 8;
+            const decalque = w => new THREE.Mesh(
+                new THREE.PlaneGeometry(w, w * .84),
+                new THREE.MeshStandardMaterial({ map: ursoTex, transparent: true, depthWrite: false, metalness: .3, roughness: .4 })
+            );
+            const ursoCamera = decalque(.72);
+            ursoCamera.rotation.y = Math.PI / 2;
+            ursoCamera.position.set(.04, -.1, .62);
+            ladoD.add(ursoCamera);
+
+            // ----- Lente -----
+            const lente = new THREE.Group();
+            lente.position.z = 1.3;
+            camRaiz.add(lente);
+            pCam(lente, [0, 0, 5.2], 0, .3);
+            const partesLente = [];
+            const pLente = pecas(partesLente);
+
+            const perfilBarril = [[.61, 0], [.61, .08], [.76, .1], [.76, .72], [.8, .74], [.8, 1.22], [.74, 1.24], [.74, 1.72], [.82, 1.74], [.82, 2.2], [.92, 2.42], [1, 2.74], [.94, 2.76], [.84, 2.46], [.72, 2.3], [.7, .1], [.61, .08]];
+            const barrilSup = revolucao(perfilBarril, casco.clone(), 0, Math.PI);
+            barrilSup.geometry.rotateZ(Math.PI / 2);
+            barrilSup.material.side = THREE.DoubleSide;
+            const barrilInf = revolucao(perfilBarril, barrilSup.material, 0, Math.PI);
+            barrilInf.geometry.rotateZ(-Math.PI / 2);
+
+            // Anel de foco estriado e anel de diafragma com escala
+            const meioAnel = (r, z0, z1, mat, sinal) => {
+                const m = revolucao([[r, z0], [r, z1]], mat, 0, Math.PI);
+                m.geometry.rotateZ(sinal * Math.PI / 2);
+                return m;
+            };
+            const anelFoco = new THREE.MeshStandardMaterial({ color: 0x101012, metalness: .3, roughness: .6, bumpMap: estriasTex, bumpScale: 3 });
+            const anelEsc = new THREE.MeshStandardMaterial({ map: escalaTex, metalness: .2, roughness: .45 });
+            barrilSup.add(meioAnel(.815, .76, 1.2, anelFoco, 1), meioAnel(.76, 1.28, 1.66, anelEsc, 1), meioAnel(.83, 1.8, 1.84, vermelho, 1));
+            barrilInf.add(meioAnel(.815, .76, 1.2, anelFoco, -1), meioAnel(.76, 1.28, 1.66, anelEsc, -1), meioAnel(.83, 1.8, 1.84, vermelho, -1));
+            lente.add(barrilSup, barrilInf);
+            pLente(barrilSup, [0, 1.45, 0], .0, .55);
+            pLente(barrilInf, [0, -1.45, 0], .0, .55);
+
+            const elementoVidro = (r, esp, z, off) => {
+                const g = new THREE.Group();
+                const perfil = [];
+                for (let i = 0; i <= 14; i++) {
+                    const a = i / 14 * Math.PI;
+                    perfil.push([Math.max(.0001, Math.sin(a) * r), -Math.cos(a) * esp]);
+                }
+                g.add(revolucao(perfil, vidro));
+                g.add(revolucao([[r + .001, -.05], [r + .05, -.05], [r + .05, .05], [r + .001, .05]], grafite));
+                g.position.z = z;
+                lente.add(g);
+                pLente(g, [0, 0, off], .2, 1);
+                return g;
+            };
+            elementoVidro(.48, .07, .34, -.1);
+            elementoVidro(.54, .1, .76, .25);
+            elementoVidro(.6, .06, 1.72, 1.4);
+            elementoVidro(.66, .12, 2.1, 2.3);
+            elementoVidro(.7, .14, 2.5, 3.2);
+
+            // Íris: anel recalculado a cada quadro para o polígono abrir e fechar
+            const LAMINAS = 9, SUB = 10;
+            const qtd = LAMINAS * (SUB + 1) * 2;
+            const irisPos = new Float32Array(qtd * 3);
+            const irisCor = new Float32Array(qtd * 3);
+            const irisIdx = [];
+            for (let s = 0; s < LAMINAS; s++) for (let j = 0; j <= SUB; j++) {
+                const v = (s * (SUB + 1) + j) * 2;
+                const tom = .28 + .72 * (j / SUB);
+                irisCor.set([tom, tom, tom], v * 3);
+                irisCor.set([tom * .75, tom * .75, tom * .75], (v + 1) * 3);
+                if (j < SUB) irisIdx.push(v, v + 1, v + 2, v + 1, v + 3, v + 2);
+            }
+            const irisGeo = new THREE.BufferGeometry();
+            irisGeo.setAttribute('position', new THREE.BufferAttribute(irisPos, 3));
+            irisGeo.setAttribute('color', new THREE.BufferAttribute(irisCor, 3));
+            irisGeo.setIndex(irisIdx);
+            const irisMalha = new THREE.Mesh(irisGeo, new THREE.MeshStandardMaterial({ color: 0x8b8c92, vertexColors: true, metalness: 1, roughness: .34, side: THREE.DoubleSide }));
+            irisMalha.frustumCulled = false;
+            const iris = new THREE.Group();
+            iris.position.z = 1.25;
+            iris.add(irisMalha);
+            iris.add(revolucao([[.66, -.04], [.72, -.04], [.72, .04], [.66, .04]], aluminio));
+            lente.add(iris);
+            pLente(iris, [0, 0, .75], .2, 1);
+
+            const atualizaIris = abertura => {
+                const passo = Math.PI * 2 / LAMINAS;
+                const giro = (1 - abertura) * .6;
+                for (let s = 0; s < LAMINAS; s++) for (let j = 0; j <= SUB; j++) {
+                    const a = (s + j / SUB) * passo;
+                    const v = (s * (SUB + 1) + j) * 2;
+                    irisPos[v * 3] = Math.cos(a) * .68;
+                    irisPos[v * 3 + 1] = Math.sin(a) * .68;
+                    const raio = abertura * .58 / Math.cos((j / SUB - .5) * passo);
+                    const b = a + giro;
+                    irisPos[(v + 1) * 3] = Math.cos(b) * raio;
+                    irisPos[(v + 1) * 3 + 1] = Math.sin(b) * raio;
+                }
+                irisGeo.attributes.position.needsUpdate = true;
+                irisGeo.computeVertexNormals();
+            };
+
+            // Cone de luz que converge no sensor
+            const coneLuz = new THREE.Mesh(
+                new THREE.ConeGeometry(.74, 8.6, 64, 1, true).rotateX(-Math.PI / 2).translate(0, 0, 4.3),
+                new THREE.ShaderMaterial({
+                    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+                    uniforms: { uForca: { value: 0 } },
+                    vertexShader: `varying vec3 vP; varying vec3 vN; varying vec3 vV;
+                        void main(){ vP=position; vN=normalize(normalMatrix*normal); vec4 m=modelViewMatrix*vec4(position,1.); vV=normalize(-m.xyz); gl_Position=projectionMatrix*m; }`,
+                    fragmentShader: `uniform float uForca; varying vec3 vP; varying vec3 vN; varying vec3 vV;
+                        void main(){ float f=pow(abs(dot(vN,vV)),2.); float z=smoothstep(8.6,.2,vP.z); gl_FragColor=vec4(vec3(1.,.93,.82),f*z*uForca); }`
+                })
+            );
+            coneLuz.position.z = .95;
+            camRaiz.add(coneLuz);
+
+
+            etiqueta(sensorMod, [.2, .1, .05], 'Sensor', 'Cor fiel à sua marca', .12, .3, 90, -96);
+            etiqueta(processador, [.1, .08, .05], 'Processador', 'Nitidez até no telão', .12, .3, -120, -80);
+            etiqueta(monitor, [0, .3, 0], 'Monitor', 'Você vê ao vivo', .1, .3, -60, -86);
+            etiqueta(bateria, [.3, .5, -.25], 'Bateria', 'Aguenta o dia todo', .12, .3, 90, -80);
+            etiqueta(iris, [.5, .35, 0], 'Diafragma', 'Seu produto em destaque', .385, .42, 70, -110);
+
+            // ==========================================================
+            // DRONE
+            // ==========================================================
+            const droneRaiz = new THREE.Group();
+            droneRaiz.visible = false;
+            cena.add(droneRaiz);
+            const drone = new THREE.Group();
+            droneRaiz.add(drone);
+            const partesDrone = [];
+            const pDrone = pecas(partesDrone);
+
+            const cascaSup = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2), cascaDrone);
+            cascaSup.scale.set(.56, .36, 1.05);
+            const cascaInf = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), cascaDrone);
+            cascaInf.scale.set(.56, .24, 1.05);
+            const cascaSupG = new THREE.Group();
+            cascaSupG.add(cascaSup);
+            cascaSupG.add(em(cilindro(.03, .03, .01, vermelho, 16), 0, .36, -.5));
+            const ursoDrone = decalque(.36);
+            ursoDrone.material.color.set(0x0b0b0d);
+            ursoDrone.rotation.x = -Math.PI / 2 - .3;
+            ursoDrone.position.set(0, .335, .42);
+            cascaSupG.add(ursoDrone);
+            const cascaInfG = new THREE.Group();
+            cascaInfG.add(cascaInf);
+            drone.add(cascaSupG, cascaInfG);
+            pDrone(cascaSupG, [0, 2.1, 0], 0, .4);
+            pDrone(cascaInfG, [0, -2.5, 0], .05, .45);
+
+            const chassi = em(caixa(.82, .05, 1.7, .02, carbono), 0, 0, 0);
+            drone.add(chassi);
+
+            const controladora = placaBase(.56, .56);
+            controladora.rotation.x = -Math.PI / 2;
+            controladora.position.set(0, .08, .28);
+            controladora.add(em(caixa(.2, .2, .05, .01, chip), 0, 0, .04));
+            drone.add(controladora);
+            pDrone(controladora, [0, 1.15, .1], .08, .5);
+
+            const bateriaDrone = new THREE.Group();
+            bateriaDrone.position.set(0, .13, -.4);
+            bateriaDrone.add(caixa(.5, .17, .72, .05, grafite));
+            bateriaDrone.add(em(caixa(.3, .01, .1, .005, verde), 0, .088, -.2));
+            drone.add(bateriaDrone);
+            pDrone(bateriaDrone, [0, 1.5, -1.1], .15, .55);
+
+            const gps = new THREE.Group();
+            gps.position.set(0, .05, -.05);
+            gps.add(em(cilindro(.022, .022, .34, aluminio, 12), 0, .16, 0));
+            gps.add(em(cilindro(.15, .17, .07, borracha), 0, .35, 0));
+            gps.visible = true;
+            drone.add(gps);
+            pDrone(gps, [0, 2.9, 0], .1, .55);
+
+            // Braços dobráveis com motor brushless aberto
+            const bracos = [];
+            const brancoLed = [vermelho, vermelho, verde, verde];
+            [[-1, 1], [1, 1], [-1, -1], [1, -1]].forEach(([sx, sz], i) => {
+                const pivo = new THREE.Group();
+                pivo.position.set(sx * .4, sz > 0 ? .06 : -.09, sz * .72);
+                const dobra = new THREE.Group();
+                pivo.add(dobra);
+
+                const tubo = cilindro(.05, .07, 1.5, carbono, 20);
+                tubo.rotation.z = Math.PI / 2;
+                tubo.position.x = .75;
+                dobra.add(tubo, em(cilindro(.12, .12, .1, aluminio, 24), .03, 0, 0));
+
+                const motor = new THREE.Group();
+                motor.position.x = 1.55;
+                motor.add(em(cilindro(.15, .17, .08, grafite, 32), 0, 0, 0));
+                dobra.add(motor);
+
+                // Estator com bobinas de cobre
+                const estator = new THREE.Group();
+                estator.position.y = .08;
+                estator.add(cilindro(.06, .06, .14, aluminio, 16));
+                const bobina = new THREE.InstancedMesh(new THREE.TorusGeometry(.03, .017, 8, 14), cobre, 12);
+                const m4 = new THREE.Object3D();
+                for (let k = 0; k < 12; k++) {
+                    const a = k / 12 * Math.PI * 2;
+                    m4.position.set(Math.cos(a) * .115, 0, Math.sin(a) * .115);
+                    m4.rotation.set(0, -a, 0);
+                    m4.updateMatrix();
+                    bobina.setMatrixAt(k, m4.matrix);
+                }
+                estator.add(bobina);
+                motor.add(estator);
+
+                const sino = new THREE.Group();
+                sino.position.y = .1;
+                const corpoSino = new THREE.Mesh(
+                    new THREE.LatheGeometry([[.001, .11], [.17, .11], [.18, .09], [.18, -.08], [.165, -.08], [.165, .09], [.001, .09]].map(([r, y]) => new THREE.Vector2(r, y)), 48),
+                    aluminio
+                );
+                sino.add(corpoSino);
+                motor.add(sino);
+                pDrone(sino, [0, .75, 0], .2, .6);
+                pDrone(estator, [0, .28, 0], .3, .7);
+
+                const rotor = new THREE.Group();
+                rotor.position.y = .24;
+                const forma = new THREE.Shape();
+                forma.moveTo(.04, -.035);
+                forma.bezierCurveTo(.3, -.12, .62, -.07, .86, -.012);
+                forma.lineTo(.86, .012);
+                forma.bezierCurveTo(.6, .05, .3, .04, .04, .035);
+                forma.closePath();
+                const geoLamina = new THREE.ExtrudeGeometry(forma, { depth: .008, bevelEnabled: false, curveSegments: 16 }).rotateX(-Math.PI / 2);
+                [0, Math.PI].forEach(a => {
+                    const l = new THREE.Mesh(geoLamina, carbono);
+                    l.rotation.y = a;
+                    l.rotation.x = .1;
+                    rotor.add(l);
+                });
+                rotor.add(cilindro(.05, .05, .03, grafite, 20));
+                motor.add(rotor);
+                pDrone(rotor, [0, 1.5, 0], .1, .55);
+
+                const borrao = new THREE.Mesh(
+                    new THREE.RingGeometry(.1, .86, 64).rotateX(-Math.PI / 2),
+                    new THREE.MeshBasicMaterial({ color: 0xc8ccd4, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })
+                );
+                borrao.position.y = .25;
+                motor.add(borrao);
+
+                const led = em(cilindro(.03, .03, .03, brancoLed[i], 12), 1.55, -.06, 0);
+                dobra.add(led);
+
+                drone.add(pivo);
+                const diag = Math.atan2(-sz * .8, sx);
+                const dobrado = Math.atan2(sz, sx * .14);
+                let delta = diag - dobrado;
+                delta = Math.atan2(Math.sin(delta), Math.cos(delta));
+                dobra.rotation.y = dobrado;
+                pDrone(pivo, [sx * .8, 0, sz * .7], .05, .5);
+                bracos.push({ dobra, dobrado, delta, rotor, borrao, sentido: sx * sz, i });
+            });
+
+            // Gimbal de três eixos
+            const gimbal = new THREE.Group();
+            gimbal.position.set(0, -.2, .78);
+            const eixoYaw = new THREE.Group();
+            gimbal.add(eixoYaw);
+            eixoYaw.add(em(cilindro(.09, .09, .1, grafite, 28), 0, -.05, 0));
+            eixoYaw.add(em(caixa(.08, .07, .34, .02, grafite), 0, -.12, .12));
+            const eixoRoll = new THREE.Group();
+            eixoRoll.position.set(0, -.13, .3);
+            eixoYaw.add(eixoRoll);
+            eixoRoll.add(eixoZ(em(cilindro(.075, .075, .08, aluminio, 28), 0, 0, 0)));
+            eixoRoll.add(em(caixa(.56, .06, .06, .02, grafite), 0, 0, .02));
+            eixoRoll.add(em(caixa(.06, .28, .06, .02, grafite), .27, -.13, .02));
+            const eixoPitch = new THREE.Group();
+            eixoPitch.position.set(0, -.24, .02);
+            eixoRoll.add(eixoPitch);
+            const miniCam = caixa(.4, .3, .4, .05, cascaDrone);
+            eixoPitch.add(miniCam);
+            eixoPitch.add(eixoZ(em(cilindro(.13, .15, .16, grafite, 40), 0, 0, .26)));
+            const vidroGimbal = new THREE.Mesh(new THREE.CircleGeometry(.105, 40), sensorMat);
+            vidroGimbal.position.z = .345;
+            eixoPitch.add(vidroGimbal);
+            drone.add(gimbal);
+            pDrone(gimbal, [0, -.9, 1.5], .1, .55);
+            pDrone(eixoRoll, [0, -.2, .35], .4, .8);
+            pDrone(eixoPitch, [0, -.5, .2], .5, .9);
+
+            // Trem de pouso
+            [-1, 1].forEach(s => {
+                const perna = new THREE.Group();
+                perna.position.set(s * .42, -.15, 0);
+                perna.add(em(caixa(.04, .34, .04, .015, carbono), 0, -.14, .35));
+                perna.add(em(caixa(.04, .34, .04, .015, carbono), 0, -.14, -.35));
+                perna.add(em(caixa(.05, .04, 1.05, .018, borracha), 0, -.32, 0));
+                drone.add(perna);
+                pDrone(perna, [s * .9, -1.9, 0], .15, .55);
+            });
+
+
+            etiqueta(controladora, [0, 0, .04], 'Controle de voo', 'Firme até com vento', .675, .79, 110, -100);
+            etiqueta(bracos[1].dobra, [1.55, .4, 0], 'Motor', 'Força bruta, voo leve', .675, .79, 60, 80);
+            etiqueta(gimbal, [.2, -.3, .4], 'Gimbal', 'Imagem sem tremer', .675, .79, 100, 70);
+
+            // Topografia em curvas de nível sob o drone
+            const relevo = new THREE.Mesh(
+                new THREE.PlaneGeometry(90, 90, celular ? 110 : 200, celular ? 110 : 200).rotateX(-Math.PI / 2),
+                new THREE.ShaderMaterial({
+                    transparent: true, depthWrite: false,
+                    uniforms: { uForca: { value: 0 }, uAvanco: { value: 0 } },
+                    vertexShader: `uniform float uAvanco; varying float vH; varying float vD;
+                        float alt(vec2 p){ return sin(p.x*.09)*cos(p.y*.11)*2.4+sin(p.x*.23+p.y*.17)*.9+sin(p.y*.31-p.x*.13)*.45; }
+                        void main(){ vec3 q=position; float h=alt(q.xz+vec2(0.,uAvanco)); q.y+=h; vH=h; vec4 m=modelViewMatrix*vec4(q,1.); vD=-m.z; gl_Position=projectionMatrix*m; }`,
+                    fragmentShader: `uniform float uForca; varying float vH; varying float vD;
+                        void main(){ float v=vH*2.6; float g=abs(fract(v-.5)-.5)/fwidth(v); float l=1.-min(g,1.);
+                        float n=abs(fract(v/5.-.5)-.5)/fwidth(v/5.); float m=1.-min(n,1.);
+                        float neblina=smoothstep(46.,10.,vD); vec3 c=mix(vec3(.62,.64,.68),vec3(1.,.28,.16),m);
+                        gl_FragColor=vec4(c,(l*.26+m*.6)*neblina*uForca); }`,
+                    extensions: { derivatives: true }
+                })
+            );
+            relevo.position.y = -6.5;
+            cena.add(relevo);
+
+            // Poeira no feixe de luz
+            const poeiraQtd = celular ? 160 : 420;
+            const poeiraPos = new Float32Array(poeiraQtd * 3);
+            for (let i = 0; i < poeiraQtd * 3; i++) poeiraPos[i] = (Math.random() - .5) * 24;
+            const poeira = new THREE.Points(
+                new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(poeiraPos, 3)),
+                new THREE.PointsMaterial({ color: 0xffe8cf, size: .022, transparent: true, opacity: .4, depthWrite: false, blending: THREE.AdditiveBlending })
+            );
+            cena.add(poeira);
+
+            // O Urso: o mascote da marca opera a câmera e pilota o drone
+            const pelo = new THREE.MeshStandardMaterial({ color: 0xece7dd, roughness: .82, metalness: 0 });
+            const pretoUrso = new THREE.MeshStandardMaterial({ color: 0x060607, roughness: .35 });
+            const ursos = [];
+            const criaUrso = escala => {
+                const g = new THREE.Group();
+                const corpo = new THREE.Group();
+                g.add(corpo);
+                g.scale.setScalar(escala);
+                const tronco = em(new THREE.Mesh(new THREE.SphereGeometry(.8, 32, 24), pelo), 0, .95, 0);
+                tronco.scale.set(1, 1.1, .85);
+                corpo.add(tronco);
+                const cabeca = new THREE.Group();
+                cabeca.position.set(0, 1.98, .1);
+                corpo.add(cabeca);
+                const cranio = new THREE.Mesh(new THREE.SphereGeometry(.5, 32, 24), pelo);
+                cranio.scale.set(1.08, .95, .95);
+                cabeca.add(cranio);
+                [-1, 1].forEach(l => {
+                    const orelha = em(new THREE.Mesh(new THREE.SphereGeometry(.17, 20, 14), pelo), l * .38, .37, -.04);
+                    orelha.scale.z = .6;
+                    cabeca.add(orelha, em(new THREE.Mesh(new THREE.SphereGeometry(.058, 14, 10), pretoUrso), l * .17, .1, .43));
+                });
+                const focinho = em(new THREE.Mesh(new THREE.SphereGeometry(.22, 24, 16), pelo), 0, -.12, .39);
+                focinho.scale.set(1, .85, .75);
+                cabeca.add(focinho, em(new THREE.Mesh(new THREE.SphereGeometry(.075, 14, 10), pretoUrso), 0, -.02, .56));
+                const boca = em(new THREE.Mesh(new THREE.SphereGeometry(.07, 16, 12), pretoUrso), 0, -.21, .54);
+                boca.scale.set(1, 1.2, .5);
+                cabeca.add(boca);
+                const braco = l => {
+                    const b = new THREE.Group();
+                    b.position.set(l * .66, 1.38, .1);
+                    b.add(em(new THREE.Mesh(new THREE.CapsuleGeometry(.17, .55, 6, 14), pelo), 0, -.35, 0));
+                    b.add(em(new THREE.Mesh(new THREE.SphereGeometry(.2, 16, 12), pelo), 0, -.7, 0));
+                    corpo.add(b);
+                    return b;
+                };
+                const bracoE = braco(-1), bracoD = braco(1);
+                [-1, 1].forEach(l => corpo.add(em(new THREE.Mesh(new THREE.CapsuleGeometry(.22, .3, 6, 14), pelo), l * .36, .25, .05)));
+                cena.add(g);
+                const u = { g, corpo, cabeca, boca, bracoE, bracoD, pulo: 0, olhar: new THREE.Vector3() };
+                ursos.push(u);
+                return u;
+            };
+
+            // Na abertura ele espia por trás da câmera e acena
+            const ursoEspia = criaUrso(.8);
+            ursoEspia.g.position.set(1.25, -1.1, -1.55);
+            ursoEspia.g.rotation.y = .4;
+            if (celular) {
+                ursoEspia.g.position.x = .85;
+                ursoEspia.g.scale.setScalar(.62);
+            }
+
+            // No set, ele opera a câmera
+            const ursoOperador = criaUrso(.85);
+            ursoOperador.g.position.set(-2.35, -1.4, -.9);
+            ursoOperador.g.rotation.y = .35;
+            ursoOperador.bracoD.rotation.set(-1.25, 0, .35);
+            ursoOperador.bracoE.rotation.set(-.5, 0, -.1);
+
+            // No voo, ele pilota com um rádio controle
+            const ursoPiloto = criaUrso(.62);
+            ursoPiloto.g.position.set(-2.7, -2, 1.4);
+            ursoPiloto.g.lookAt(0, -2, 0);
+            ursoPiloto.bracoE.rotation.set(-1.15, 0, .45);
+            ursoPiloto.bracoD.rotation.set(-1.15, 0, -.45);
+            const radio = em(caixa(.66, .2, .34, .06, grafite), 0, .82, .62);
+            radio.rotation.x = .5;
+            const manches = [-.18, .18].map(x => {
+                const m = em(cilindro(.022, .022, .2, aluminio, 10), x, .14, 0);
+                radio.add(m);
+                return m;
+            });
+            radio.add(em(cilindro(.025, .025, .02, vermelho, 12), 0, .11, -.1));
+            ursoPiloto.corpo.add(radio);
+            const base = em(cilindro(1.3, 1.3, .1, borracha, 48), 0, -.05, 0);
+            base.add(em(new THREE.Mesh(new THREE.TorusGeometry(1.3, .018, 8, 72).rotateX(Math.PI / 2), vermelho), 0, .05, 0));
+            ursoPiloto.g.add(base);
+
+            const animaUrsos = (dt, tempo) => ursos.forEach(u => {
+                if (!u.g.visible) return;
+                u.pulo = Math.max(0, u.pulo - dt * 1.4);
+                const salto = Math.sin(u.pulo * Math.PI);
+                u.corpo.position.y = salto * .7;
+                u.corpo.scale.y = 1 + (movimentoReduzido ? 0 : Math.sin(tempo * 2.2) * .015) - salto * .04;
+                u.boca.scale.set(1 + u.pulo * 1.6, 1.2 + u.pulo * 2.2, .5);
+                const antes = u.cabeca.quaternion.clone();
+                u.cabeca.lookAt(u.olhar);
+                                const depois = u.cabeca.quaternion.clone();
+                u.cabeca.quaternion.copy(antes).slerp(depois, 1 - Math.exp(-dt * 6));
+            });
+
+            // Set de entrevista: é o que a câmera de cinema está gravando
+            const set = new THREE.Group();
+            set.position.set(0, -1.9, 19);
+            cena.add(set);
+            const fosco = (cor, r = .75) => new THREE.MeshStandardMaterial({ color: cor, metalness: 0, roughness: r });
+            const chao = new THREE.Mesh(new THREE.PlaneGeometry(20, 14).rotateX(-Math.PI / 2), fosco(0x111114, .5));
+            const parede = em(new THREE.Mesh(new THREE.PlaneGeometry(20, 9), new THREE.MeshStandardMaterial({
+                ...(() => {
+                    const fundo = telaCanvas(1024, 460, (g, w, h) => {
+                        const luz = g.createRadialGradient(w * .55, 250, 30, w * .55, 250, 400);
+                        luz.addColorStop(0, '#d98a56');
+                        luz.addColorStop(.55, '#5c3423');
+                        luz.addColorStop(1, '#100c0b');
+                        g.fillStyle = luz;
+                        g.fillRect(0, 0, w, h);
+                        g.fillStyle = 'rgba(0,0,0,.28)';
+                        for (let x = 0; x < w; x += 46) g.fillRect(x, 0, 3, h);
+                        g.fillStyle = 'rgba(255,240,222,.8)';
+                        g.font = '800 44px Arial';
+                        g.textAlign = 'center';
+                        g.fillText('SUA EMPRESA', w * .6, 150);
+                    });
+                    return { map: fundo, emissiveMap: fundo };
+                })(), emissive: 0xffffff, emissiveIntensity: .75, roughness: .8
+            })), 0, 4.5, 4.4);
+            parede.rotation.y = Math.PI;
+            set.add(chao, parede);
+            const cadeira = new THREE.Group();
+            cadeira.add(em(caixa(.92, .1, .86, .03, borracha), 0, 1, 0), em(caixa(.92, .95, .1, .03, borracha), 0, 1.5, -.42));
+            [[-.4, .36], [.4, .36], [-.4, -.36], [.4, -.36]].forEach(([x, z]) => cadeira.add(em(cilindro(.03, .03, 1, aluminio, 10), x, .5, z)));
+            const pessoa = new THREE.Group();
+            const roupa = fosco(0x050506, 1), pele = fosco(0x070506, 1), calca = fosco(0x040405, 1);
+            const membro = (r, l, mat, x, y, z, rx, rz = 0) => {
+                const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, l, 6, 16), mat);
+                m.position.set(x, y, z);
+                m.rotation.set(rx, 0, rz);
+                pessoa.add(m);
+                return m;
+            };
+            membro(.31, .62, roupa, 0, 1.6, -.1, -.05).scale.set(1.08, 1, .72);
+            membro(.1, .08, pele, 0, 2.2, -.1, 0);
+            const cabeca = em(new THREE.Mesh(new THREE.SphereGeometry(.24, 32, 24), pele), 0, 2.46, -.08);
+            cabeca.scale.y = 1.16;
+            pessoa.add(cabeca);
+            membro(.1, .56, roupa, -.4, 1.62, .02, .22, .08);
+            membro(.1, .56, roupa, .4, 1.62, .02, .22, -.08);
+            membro(.09, .5, roupa, -.3, 1.2, .38, 1.35, -.2);
+            membro(.09, .5, roupa, .3, 1.2, .38, 1.35, .2);
+            membro(.14, .62, calca, -.18, 1.12, .3, 1.5);
+            membro(.14, .62, calca, .18, 1.12, .3, 1.5);
+            membro(.11, .72, calca, -.18, .48, .66, .06);
+            membro(.11, .72, calca, .18, .48, .66, .06);
+            cadeira.add(pessoa);
+            cadeira.rotation.y = Math.PI + .55;
+            cadeira.position.x = -1.1;
+            set.add(cadeira);
+            // Softbox, contraluz e microfone boom
+            const painelLuz = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xfff0dc).multiplyScalar(5) });
+            const softboxSet = new THREE.Group();
+            softboxSet.add(new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.9, .04), painelLuz), em(cilindro(.03, .03, 3.4, grafite, 10), 0, -1.7, -.12));
+            softboxSet.position.set(8.5, 3.4, -1.6);
+            softboxSet.lookAt(-1.1, 4, 20);
+            set.add(softboxSet);
+            const boom = em(cilindro(.022, .022, 4.4, grafite, 10), -2.5, 3.95, .1);
+            boom.rotation.z = Math.PI / 2 - .08;
+            const mic = em(new THREE.Mesh(new THREE.CapsuleGeometry(.075, .42, 6, 12), borracha), -.65, 3.8, .1);
+            mic.rotation.x = Math.PI / 2;
+            set.add(boom, mic);
+            const luzRosto = new THREE.PointLight(0xffe4c4, 9, 15, 1.7);
+            luzRosto.position.set(2.8, 2.9, 17.4);
+            const luzRecorteSet = new THREE.PointLight(0xff8a5c, 42, 13, 1.7);
+            luzRecorteSet.position.set(-3.4, 2.6, 22.2);
+            cena.add(luzRosto, luzRecorteSet);
+
+            // Câmera virtual do feed: o monitor mostra de verdade o que a lente vê
+            const feed = new THREE.WebGLRenderTarget(512, 320, { type: THREE.HalfFloatType });
+            const cameraFeed = new THREE.PerspectiveCamera(22, 1.6, .05, 200);
+            cameraFeed.position.set(.2, .4, 4.2);
+            cameraFeed.lookAt(-.7, .25, 19);
+
+            // Fábrica: é o que o drone está gravando
+            const FAB = new THREE.Vector3(-14, -6.6, -20);
+            const fabrica = new THREE.Group();
+            fabrica.position.copy(FAB);
+            cena.add(fabrica);
+            const janelasTex = telaCanvas(256, 128, (g, w, h) => {
+                g.fillStyle = '#17181c';
+                g.fillRect(0, 0, w, h);
+                for (let y = 0; y < 5; y++) for (let x = 0; x < 16; x++) {
+                    g.fillStyle = Math.random() < .55 ? '#ffc98a' : '#22252c';
+                    g.fillRect(x * 16 + 4, y * 25 + 7, 9, 14);
+                }
+            });
+            const paredeFab = new THREE.MeshStandardMaterial({ color: 0xffffff, map: janelasTex, emissive: 0xffffff, emissiveMap: janelasTex, emissiveIntensity: .7, roughness: .7 });
+            const teto = fosco(0x8d9096, .55);
+            const predio = (l, a, p, x, z) => {
+                const g = new THREE.Group();
+                g.add(em(new THREE.Mesh(new THREE.BoxGeometry(l, a, p), [paredeFab, paredeFab, teto, teto, paredeFab, paredeFab]), 0, a / 2, 0));
+                g.position.set(x, 0, z);
+                fabrica.add(g);
+                return g;
+            };
+            fabrica.add(em(new THREE.Mesh(new THREE.BoxGeometry(32, .2, 25), fosco(0x25262a, .85)), 0, -.1, 0));
+            predio(13, 2.6, 8, -3, -2);
+            for (let i = 0; i < 6; i++) {
+                const shed = em(new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 8, 3, 1).rotateX(Math.PI / 2), teto), -7.2 + i * 1.7, 2.6, -2);
+                shed.scale.set(.76, .42, 1);
+                shed.rotation.z = Math.PI;
+                fabrica.add(shed);
+            }
+            const telhadoMarca = new THREE.Mesh(new THREE.PlaneGeometry(9, 3.6).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({
+                map: telaCanvas(1024, 410, (g, w, h) => {
+                    g.fillStyle = '#d9dadd';
+                    g.fillRect(0, 0, w, h);
+                    g.fillStyle = '#ff3b24';
+                    g.font = '900 148px Arial';
+                    g.textAlign = 'center';
+                    g.fillText('SUA', w / 2, 170);
+                    g.fillText('EMPRESA', w / 2, 330);
+                }), roughness: .6
+            }));
+            const anexo = predio(9.4, 3.4, 4, 6.8, 5);
+            telhadoMarca.scale.set(.96, 1, .96);
+            telhadoMarca.position.y = 3.41;
+            anexo.add(telhadoMarca);
+            predio(6, 5.2, 5, 9.4, -5);
+            predio(4, 1.8, 6, -11, 6);
+            for (let i = 0; i < 3; i++) fabrica.add(em(cilindro(.34, .44, 7.4, aluminio, 18), 3.3 + i * 1.3, 3.7, -7.4));
+            for (let i = 0; i < 4; i++) fabrica.add(em(cilindro(1, 1, 3, aluminio, 28), -11 + i * 2.5, 1.5, -8.5));
+            for (let i = 0; i < 6; i++) fabrica.add(em(caixa(1.5, .6, .56, .08, i % 2 ? cascaDrone : vermelho), -9 + i * 2.1, .32, 9.2));
+            const luzFab = new THREE.PointLight(0xffe0bd, 200, 60, 1.6);
+            luzFab.position.set(-12, 12, -10);
+            cena.add(luzFab);
+
+            // Prepara a pose inicial antes de amostrar a superfície do drone
+            bracos.forEach(b => { b.dobra.rotation.y = b.dobrado; });
+            drone.updateMatrixWorld(true);
+
+            // ==========================================================
+            // PIXELS: a grade Bayer do sensor se reorganiza como drone
+            // ==========================================================
+            const fontes = [];
+            drone.traverse(o => {
+                if (!o.isMesh || o.isInstancedMesh || o.material.transparent) return;
+                const box = new THREE.Box3().setFromObject(o);
+                const t = box.getSize(new THREE.Vector3());
+                fontes.push({ o, peso: t.x * t.z + t.x * t.y + t.y * t.z + .01 });
+            });
+            const pesoTotal = fontes.reduce((s, f) => s + f.peso, 0);
+            const colunas = celular ? 150 : 240, linhas = Math.round(colunas * .56);
+            const N = colunas * linhas;
+            const alvo = new Float32Array(N * 3), grade = new Float32Array(N * 3), cor = new Float32Array(N * 3), acaso = new Float32Array(N);
+            let cursor = 0;
+            const ponto = new THREE.Vector3();
+            fontes.forEach((f, n) => {
+                const fatia = n === fontes.length - 1 ? N - cursor : Math.round(N * f.peso / pesoTotal);
+                const amostra = new MeshSurfaceSampler(f.o).build();
+                for (let i = 0; i < fatia && cursor < N; i++, cursor++) {
+                    amostra.sample(ponto);
+                    ponto.applyMatrix4(f.o.matrixWorld);
+                    alvo.set([ponto.x, ponto.y, ponto.z], cursor * 3);
+                }
+            });
+            for (let i = N - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                for (let k = 0; k < 3; k++) [alvo[i * 3 + k], alvo[j * 3 + k]] = [alvo[j * 3 + k], alvo[i * 3 + k]];
+            }
+            for (let y = 0, i = 0; y < linhas; y++) for (let x = 0; x < colunas; x++, i++) {
+                grade.set([(x / (colunas - 1) - .5) * 7.4, (y / (linhas - 1) - .5) * 4.1, 0], i * 3);
+                const canal = (x % 2) + (y % 2);
+                cor.set(canal === 0 ? [1, .12, .08] : canal === 1 ? [.15, 1, .3] : [.2, .35, 1], i * 3);
+                acaso[i] = Math.random();
+            }
+            const pixGeo = new THREE.BufferGeometry();
+            pixGeo.setAttribute('position', new THREE.BufferAttribute(alvo, 3));
+            pixGeo.setAttribute('aGrade', new THREE.BufferAttribute(grade, 3));
+            pixGeo.setAttribute('aCor', new THREE.BufferAttribute(cor, 3));
+            pixGeo.setAttribute('aAcaso', new THREE.BufferAttribute(acaso, 1));
+            const pixMat = new THREE.ShaderMaterial({
+                transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+                uniforms: { uMix: { value: 0 }, uForca: { value: 0 }, uTempo: { value: 0 }, uTam: { value: 19 * dpr } },
+                vertexShader: `attribute vec3 aGrade; attribute vec3 aCor; attribute float aAcaso;
+                    uniform float uMix, uTempo, uTam; varying vec3 vC;
+                    void main(){
+                        float m=smoothstep(aAcaso*.4,.6+aAcaso*.4,uMix);
+                        vec3 p=mix(aGrade,position,m);
+                        float s=sin(m*3.14159);
+                        p+=s*vec3(sin(aAcaso*41.+uTempo*.7+p.y*1.6),cos(aAcaso*73.-uTempo*.6+p.z*1.6),sin(aAcaso*59.+p.x*1.6))*1.5;
+                        float a=s*1.4; float c=cos(a), n=sin(a); p.xz=mat2(c,-n,n,c)*p.xz;
+                        vC=mix(aCor,vec3(.92,.94,1.),m);
+                        vec4 mv=modelViewMatrix*vec4(p,1.);
+                        gl_PointSize=uTam*(.65+aAcaso*.6)/-mv.z;
+                        gl_Position=projectionMatrix*mv;
+                    }`,
+                fragmentShader: `uniform float uForca; varying vec3 vC;
+                    void main(){ if(length(gl_PointCoord-.5)>.5) discard; gl_FragColor=vec4(vC,.3*uForca); }`
+            });
+            const pixels = new THREE.Points(pixGeo, pixMat);
+            pixels.frustumCulled = false;
+            pixels.visible = false;
+            cena.add(pixels);
+
+            // --- Pós-produção: bloom, aberração, vinheta, grão ---
+            const alvoRender = new THREE.WebGLRenderTarget(innerWidth * dpr, innerHeight * dpr, { type: THREE.HalfFloatType, samples: celular ? 0 : 4 });
+            const composer = new EffectComposer(renderer, alvoRender);
+            composer.setPixelRatio(dpr);
+            composer.setSize(innerWidth, innerHeight);
+            composer.addPass(new RenderPass(cena, camera));
+            const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .3, .6, .94);
+            composer.addPass(bloom);
+            composer.addPass(new OutputPass());
+            const acabamento = new ShaderPass({
+                uniforms: { tDiffuse: { value: null }, uTempo: { value: 0 }, uFlash: { value: 0 }, uAberracao: { value: 0 }, uLog: { value: 0 } },
+                vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }`,
+                fragmentShader: `uniform sampler2D tDiffuse; uniform float uTempo, uFlash, uAberracao, uLog; varying vec2 vUv;
+                    float ruido(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
+                    void main(){
+                        vec2 d=vUv-.5; float r2=dot(d,d);
+                        float a=(.0012+uAberracao)*r2*4.;
+                        vec3 c=vec3(texture2D(tDiffuse,vUv+d*a).r,texture2D(tDiffuse,vUv).g,texture2D(tDiffuse,vUv-d*a).b);
+                        c*=1.-r2*1.15;
+                        vec3 bruto=mix(vec3(dot(c,vec3(.3,.59,.11))),c,.4)*.6+.2;
+                        c=mix(c,bruto,uLog);
+                        c+=(ruido(vUv*vec2(913.,517.)+fract(uTempo)*37.)-.5)*.045;
+                        c=mix(c,vec3(1.,.98,.95),uFlash);
+                        gl_FragColor=vec4(c,1.);
+                    }`
+            });
+            composer.addPass(acabamento);
+
+            // ==========================================================
+            // LINHA DO TEMPO DA CÂMERA VIRTUAL
+            // ==========================================================
+            const V = (x, y, z) => new THREE.Vector3(x, y, z);
+            // p, posição, alvo, fov, ajuste: quanto recuar em telas verticais
+            const roteiro = [
+                [0,      V(6.6, 1.5, 9.6),    V(-.5, -.3, .9),   24, 1],
+                [.06,    V(6, 1.1, 8.8),      V(-.6, -.2, 1),    24, 1],
+                [.135,   V(12, 5.5, 16.5),    V(-1, .3, 1.2),    30, 1],
+                [.215,   V(-11, 4.5, 11.5),   V(1, .3, 1.8),     28, 1],
+                [.285,   V(-9.5, 4, -13),     V(0, 0, -1.8),     30, 1],
+                [.335,   V(-1.6, 1.3, -7.5),  V(0, .5, 6),       30, .6],
+                [.372,   V(9, 2, 8),          V(0, 0, 3),        27, 1],
+                [.405,   V(11, 1, 4),         V(0, 0, 3.2),      27, 1],
+                [.45,    V(0, 0, 14),         V(0, 0, 2),        26, .6],
+                [.5,     V(0, 0, 1.0),        V(0, 0, .9),       70, 0],
+                [.5005,  V(0, 0, 8.5),        V(0, 0, 0),        36, .4],
+                [.53,    V(0, .4, 8.2),       V(0, 0, 0),        36, .6],
+                [.59,    V(3.6, 1.8, 7.6),    V(0, 0, 0),        32, 1],
+                [.645,   V(5, 3, 8),          V(0, .1, 0),       32, 1],
+                [.715,   V(8.5, 5.5, 12),     V(0, .1, .2),      32, 1],
+                [.795,   V(2.2, -1, 5),       V(.1, -.45, .95),  24, .5],
+                [.86,    V(7, 1, 8),          V(0, 0, 0),        32, 1],
+                [.925,   V(-7, -1.8, 9),      V(0, 2, 0),        34, 1],
+                [1,      V(0, 1, 13),         V(0, 3, 0),        34, 1]
+            ];
+
+            const esf = [new THREE.Spherical(), new THREE.Spherical(), new THREE.Spherical()];
+            const auxA = new THREE.Vector3(), auxB = new THREE.Vector3(), auxC = new THREE.Vector3();
+            let aspecto = innerWidth / innerHeight;
+            const mouse = { x: 0, y: 0, sx: 0, sy: 0 };
+
+            const posicionaCamera = (p, t) => {
+                let i = 0;
+                while (i < roteiro.length - 2 && p > roteiro[i + 1][0]) i++;
+                const a = roteiro[i], b = roteiro[i + 1];
+                const bruto = faixa(p, a[0], b[0]);
+                const k = bruto * .35 + suave(bruto) * .65;
+
+                auxA.copy(a[2]).lerp(b[2], k);
+                esf[0].setFromVector3(auxB.copy(a[1]).sub(a[2]));
+                esf[1].setFromVector3(auxC.copy(b[1]).sub(b[2]));
+                let dTheta = esf[1].theta - esf[0].theta;
+                dTheta = Math.atan2(Math.sin(dTheta), Math.cos(dTheta));
+                esf[2].set(
+                    THREE.MathUtils.lerp(esf[0].radius, esf[1].radius, k),
+                    THREE.MathUtils.lerp(esf[0].phi, esf[1].phi, k),
+                    esf[0].theta + dTheta * k
+                );
+                const ajuste = THREE.MathUtils.lerp(a[4], b[4], k);
+                esf[2].radius *= 1 + (clamp(1.55 / aspecto, 1, 2.3) - 1) * ajuste;
+                camera.position.setFromSpherical(esf[2]).add(auxA);
+                camera.fov = THREE.MathUtils.lerp(a[3], b[3], k);
+                camera.updateProjectionMatrix();
+
+                const dentro = janela(p, .44, .46, .495, .5);
+                if (!movimentoReduzido) {
+                    const fora = 1 - dentro;
+                    camera.position.x += (mouse.sx * .35 + Math.sin(t * .4) * .05) * fora;
+                    camera.position.y += (mouse.sy * .25 + Math.cos(t * .33) * .04) * fora;
+                }
+                camera.lookAt(auxA);
+            };
+
+            // --- Linha do tempo real: o scroll corre, e o p congela enquanto as tomadas gravam ---
+            const marcos = [[0, 0], [50, .06], [230, .335], [330, .335], [450, .5], [510, .6], [650, .88], [740, .88], [770, .925], [920, .925], [1000, 1]];
+            const linha = s => {
+                const u = s * 1000;
+                let i = 0;
+                while (i < marcos.length - 2 && u > marcos[i + 1][0]) i++;
+                return THREE.MathUtils.lerp(marcos[i][1], marcos[i + 1][1], faixa(u, marcos[i][0], marcos[i + 1][0]));
+            };
+            const trecho = (s, a, b) => faixa(s * 1000, a, b);
+
+            // --- Ilha de edição ---
+            const elEditor = document.getElementById('editor');
+            const elVisor = document.getElementById('ed-visor');
+            const elEtapa = document.getElementById('ed-etapa');
+            const elFrase = document.getElementById('ed-frase');
+            const elEdTc = document.getElementById('ed-tc');
+            const elAgulha = document.getElementById('ed-agulha');
+            const elLamina = document.getElementById('ed-lamina');
+            const elExporta = document.getElementById('ed-exporta');
+            const elExpTxt = document.getElementById('ed-exp-txt');
+            const elExpBarra = document.getElementById('ed-exp');
+            const elPista = document.getElementById('ed-v1');
+            const elV2 = document.getElementById('ed-v2');
+            const elA1 = document.getElementById('ed-a1p');
+            const ajustes = [1, 2, 3].map(n => document.getElementById(`ed-a${n}`));
+            const elOndas = document.getElementById('ed-ondas');
+            for (let i = 0; i < 26; i++) elOndas.append(document.createElement('i'));
+
+            const ondaTex = telaCanvas(1200, 60, (g, w, h) => {
+                g.fillStyle = '#183a2c';
+                g.fillRect(0, 0, w, h);
+                g.fillStyle = '#6fe0a4';
+                for (let x = 0; x < w; x += 3) {
+                    const a = (.22 + Math.abs(Math.sin(x * .021) * Math.sin(x * .0037)) * .7 * Math.random()) * h;
+                    g.fillRect(x, (h - a) / 2, 2, a);
+                }
+            }).image.toDataURL();
+            const blocoSom = document.createElement('div');
+            blocoSom.className = 'ed-bloco';
+            blocoSom.style.backgroundImage = `url(${ondaTex})`;
+            elA1.append(blocoSom);
+            const blocoLetreiro = document.createElement('div');
+            blocoLetreiro.className = 'ed-bloco';
+            blocoLetreiro.style.cssText = 'background:#7c6420;color:#fff;padding:4px 6px;margin-left:6%;white-space:nowrap';
+            blocoLetreiro.textContent = 'Letreiro';
+            elV2.append(blocoLetreiro);
+
+            const clipes = [
+                { nome: 'Entrevista', tom: '#8a5532', corte: [.24, .2] },
+                { nome: 'Aérea da fábrica', tom: '#2f6470', corte: [.12, .34] },
+                { nome: 'Produto', tom: '#6a3560', corte: [.3, .12] },
+                { nome: 'Drone', tom: '#47682f', corte: [.2, .24] }
+            ].map(c => {
+                const el = document.createElement('div');
+                el.className = 'ed-clipe';
+                el.innerHTML = `<b>${c.nome}</b><div class="fora"></div><div style="background-color:${c.tom}"></div><div class="fora"></div>`;
+                elPista.append(el);
+                return { ...c, el, partes: [...el.querySelectorAll('div')], largura: 25 };
+            });
+
+            const frases = [[0, 'Decupagem', 'Muito material, pouca enrolação.'], [.32, 'Corte', 'Só fica o que faz vender.'], [.6, 'Cor', 'A cor certa vira padrão de marca.'], [.72, 'Som', 'Áudio limpo segura a atenção.'], [.8, 'Revisão', 'Você aprova cada versão.'], [.92, 'Entrega', 'Pronto para cada canal.']];
+            let etapaAtual = -1, clipeAtual = 0;
+
+            const atualizaEditor = h => {
+                const ativo = h > 0 && h < 1;
+                const fade = suaviza(h, 0, .05) * (1 - suaviza(h, .96, 1));
+                elEditor.style.opacity = fade;
+                elEditor.style.visibility = ativo ? 'visible' : 'hidden';
+                if (!ativo) return;
+
+                let etapa = 0;
+                frases.forEach((f, i) => { if (h >= f[0]) etapa = i; });
+                if (etapa !== etapaAtual) {
+                    if (etapaAtual >= 0) audio.clique();
+                    etapaAtual = etapa;
+                    elEtapa.textContent = frases[etapa][1];
+                    elFrase.textContent = frases[etapa][2];
+                }
+
+                let total = 0, laminaX = null;
+                clipes.forEach((c, i) => {
+                    c.el.style.opacity = faixa(h, .08 + i * .05, .12 + i * .05);
+                    const corte = suaviza(h, .34 + i * .065, .39 + i * .065);
+                    const [a, b] = c.corte;
+                    const larg = 25 * (1 - corte * (a + b));
+                    c.largura = larg;
+                    c.el.style.width = `${larg}%`;
+                    const fa = a * (1 - corte), fb = b * (1 - corte), base = fa + fb + 1 - a - b;
+                    c.partes[0].style.width = `${fa / base * 100}%`;
+                    c.partes[1].style.width = `${(1 - a - b) / base * 100}%`;
+                    c.partes[2].style.width = `${fb / base * 100}%`;
+                    if (h > .325 + i * .065 && h < .36 + i * .065) laminaX = total + larg * (1 - fb / base);
+                    total += larg;
+                });
+
+                const pista = elPista.getBoundingClientRect();
+                const px = x => x / 100 * pista.width;
+                elLamina.style.opacity = laminaX === null ? 0 : 1;
+                if (laminaX !== null) elLamina.style.transform = `translateX(${px(laminaX)}px)`;
+
+                blocoLetreiro.style.width = `${total * .3}%`;
+                blocoLetreiro.style.opacity = suaviza(h, .76, .79);
+                blocoSom.style.width = `${total}%`;
+                blocoSom.style.opacity = suaviza(h, .72, .76);
+
+                const agulha = h < .8 ? (h * 2.6 % 1) * total : faixa(h, .8, .94) * total;
+                elAgulha.style.transform = `translateX(${px(agulha)}px)`;
+                let soma = 0;
+                clipeAtual = 3;
+                for (let i = 0; i < 4; i++) {
+                    soma += clipes[i].largura;
+                    if (agulha <= soma) { clipeAtual = i; break; }
+                }
+                const seg = Math.floor(agulha * .6);
+                elEdTc.textContent = `00:00:${doisD(seg)}:${doisD(Math.floor(agulha * 14.4) % 24)}`;
+
+                const cor = suaviza(h, .6, .72);
+                ajustes[0].style.left = `${50 + cor * 22}%`;
+                ajustes[1].style.left = `${28 + cor * 38}%`;
+                ajustes[2].style.left = `${50 - cor * 12}%`;
+                const som = suaviza(h, .72, .76);
+                [...elOndas.children].forEach((b, i) => {
+                    const v = .1 + .9 * Math.abs(Math.sin(tempo * (3 + i * .13) + i)) * (.15 + som * .85);
+                    b.style.height = `${v * 100}%`;
+                });
+
+                const exporta = faixa(h, .93, .955);
+                elExporta.style.opacity = suaviza(h, .925, .935);
+                elExpBarra.style.width = `${exporta * 100}%`;
+                elExpTxt.textContent = exporta < 1 ? 'Exportando filme final' : 'Filme pronto para publicar';
+            };
+
+            // Cada clipe da timeline é a cena 3D de verdade, recortada no visor do editor
+            const mostraClipe = (i, tt) => {
+                const r = elVisor.getBoundingClientRect();
+                camRaiz.visible = i === 2;
+                droneRaiz.visible = i === 3;
+                set.visible = i === 0;
+                ursos.forEach(u => { u.g.visible = false; });
+                fabrica.visible = i === 1;
+                fabrica.scale.y = 1;
+                relevo.visible = i === 1 || i === 3;
+                relevo.material.uniforms.uForca.value = 1;
+                poeira.visible = false;
+                if (i === 0) {
+                    camera.fov = 20;
+                    camera.position.set(.4, .5, 9 - Math.sin(tt * .2));
+                    camera.lookAt(-.8, .35, 19);
+                } else if (i === 1) {
+                    camera.fov = 32;
+                    camera.position.set(FAB.x + Math.cos(tt * .2) * 21, FAB.y + 11, FAB.z + Math.sin(tt * .2) * 21);
+                    camera.lookAt(FAB.x, FAB.y + 1, FAB.z);
+                } else if (i === 2) {
+                    camera.fov = 24;
+                    camera.position.set(4.4 + Math.sin(tt * .3), .9, 7.4);
+                    camera.lookAt(0, 0, 2.2);
+                } else {
+                    camera.fov = 30;
+                    camera.position.set(2.5 + Math.sin(tt * .25) * 3, 2.6, 7);
+                    camera.lookAt(droneRaiz.position);
+                }
+                camera.setViewOffset(r.width, r.height, -r.left, -r.top, innerWidth, innerHeight);
+            };
+
+            // --- Visor das tomadas: a câmera grava a entrevista, o drone grava a fábrica ---
+            const elQuadro = document.getElementById('quadro');
+            const elQEsq = document.getElementById('q-esq');
+            const elQDir = document.getElementById('q-dir');
+            const auxD = new THREE.Vector3();
+            const tomadas = (h1, h2) => {
+                let visor = 0;
+                if (h1 > 0 && h1 < 1) {
+                    if (h1 < .5) {
+                        const k = suaviza(h1, .08, .48);
+                        auxD.set(-.95, .62, .45);
+                        camera.position.lerp(auxC.set(-1.75, 1.15, -3.3), k);
+                        camera.lookAt(auxB.copy(auxA).lerp(auxD, k));
+                    } else if (h1 < .96) {
+                        camRaiz.visible = false;
+                        camera.fov = THREE.MathUtils.lerp(25, 17, faixa(h1, .5, .96)) * clamp(1.5 / aspecto, 1, 2.2);
+                        camera.position.set(.2, .4, 4.2);
+                        camera.lookAt(-.7, .25, 19);
+                        visor = 1;
+                        elQEsq.textContent = 'Rec — Câmera A';
+                        elQDir.textContent = 'T2.8  ISO 800  4K';
+                    }
+                }
+                if (h2 > .4 && h2 < .97) {
+                    const v = faixa(h2, .4, .97);
+                    droneRaiz.visible = false;
+                    relevo.material.uniforms.uForca.value = 1;
+                    camera.fov = 30 * clamp(1.5 / aspecto, 1, 1.9);
+                    camera.position.set(FAB.x - 30 + v * 20, FAB.y + 19 - v * 3, FAB.z + 30 - v * 6);
+                    camera.lookAt(FAB.x + 1, FAB.y + 1, FAB.z);
+                    visor = 1;
+                    elQEsq.textContent = 'Rec — Drone';
+                    elQDir.textContent = `ALT ${Math.round(120 - v * 30)} m`;
+                }
+                elQuadro.style.opacity = visor;
+            };
+
+            // --- HUD ---
+            const elTc = document.getElementById('tc');
+            const elCena = document.getElementById('cena');
+            const elExp = document.getElementById('exposicao');
+            const elRegua = document.getElementById('regua');
+            const elHud = document.getElementById('hud');
+            const tarjas = document.querySelectorAll('.tarjas i');
+            const blocos = [...document.querySelectorAll('[data-a]')].map(el => ({ el, a: +el.dataset.a, b: +el.dataset.b, h: +el.dataset.h || 0 }));
+            const nomes = [
+                [0, 'Cena 01 · Abertura'], [.08, 'Cena 02 · Câmera'], [.18, 'Cena 03 · Processamento'], [.25, 'Cena 04 · Energia'],
+                [.33, 'Cena 05 · Lente'], [.44, 'Cena 06 · Entrada'], [.5, 'Cena 07 · Pixel'], [.59, 'Cena 08 · Drone'],
+                [.66, 'Cena 09 · Voo'], [.765, 'Cena 10 · Gimbal'], [.83, 'Cena 11 · Tomada'], [.92, 'Cena 12 · Você']
+            ];
+            const stops = ['T22', 'T16', 'T11', 'T8', 'T5.6', 'T4', 'T2.8', 'T2'];
+            const doisD = n => String(n).padStart(2, '0');
+            let cenaAtual = -1;
+
+            const atualizaBlocos = valores => blocos.forEach(({ el, a, b, h }) => {
+                const m = h ? .04 : .012;
+                const f = janela(valores[h], a - m, a, b, b + m);
+                el.style.visibility = f > .001 ? 'visible' : 'hidden';
+                el.style.opacity = f;
+                if (el.classList.contains('cap')) el.style.transform = `translateY(${(1 - f) * 26}px)`;
+            });
+
+            const atualizaHud = (p, abertura) => {
+                const quadros = Math.floor(s * 150 * 24);
+                const seg = Math.floor(quadros / 24);
+                elTc.textContent = `00:${doisD(Math.floor(seg / 60))}:${doisD(seg % 60)}:${doisD(quadros % 24)}`;
+                elRegua.style.top = `${s * 100}%`;
+                elExp.innerHTML = `${stops[Math.round(abertura * 7)]} &nbsp; 1/48 &nbsp; ISO ${p < .5 ? 800 : 400} &nbsp; ${p < .5 ? '5600K' : '6500K'}`;
+                let n = 0;
+                nomes.forEach((c, i) => { if (p >= c[0]) n = i; });
+                const gravando = h1 > 0 && h1 < 1 ? 'Gravando · Entrevista' : h2 > 0 && h2 < 1 ? 'Gravando · Aéreas' : null;
+                if (n !== cenaAtual) {
+                    if (cenaAtual >= 0) audio.clique();
+                    cenaAtual = n;
+                }
+                elCena.textContent = gravando || nomes[n][1];
+                const barra = janela(p, .43, .46, .49, .5);
+                tarjas.forEach(t => { t.style.transform = `scaleY(${barra})`; });
+            };
+
+            const ponto2d = new THREE.Vector3();
+            const atualizaEtiquetas = p => etiquetas.forEach(({ ancora, el, a, b }) => {
+                const f = janela(p, a - .008, a + .006, b - .004, b + .008);
+                if (f < .01 || !ancora.parent) { el.style.opacity = 0; return; }
+                ancora.getWorldPosition(ponto2d).project(camera);
+                const x = (ponto2d.x * .5 + .5) * innerWidth;
+                const y = (-ponto2d.y * .5 + .5) * innerHeight;
+                el.style.opacity = f;
+                el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+            });
+
+            // --- Som sintetizado: nada é baixado, tudo nasce no navegador ---
+            const audio = {
+                ctx: null, ligado: false, motor: null, grave: null,
+                iniciar() {
+                    const c = this.ctx = new AudioContext();
+                    const saida = c.createGain();
+                    saida.gain.value = .5;
+                    saida.connect(c.destination);
+                    this.saida = saida;
+                    const filtro = c.createBiquadFilter();
+                    filtro.type = 'lowpass';
+                    filtro.frequency.value = 900;
+                    this.motor = c.createGain();
+                    this.motor.gain.value = 0;
+                    filtro.connect(this.motor).connect(saida);
+                    this.tons = [118, 121, 237].map(f => {
+                        const o = c.createOscillator();
+                        o.type = 'sawtooth';
+                        o.frequency.value = f;
+                        o.connect(filtro);
+                        o.start();
+                        return o;
+                    });
+                    this.grave = c.createGain();
+                    this.grave.gain.value = .12;
+                    this.grave.connect(saida);
+                    const g = c.createOscillator();
+                    g.frequency.value = 49;
+                    g.connect(this.grave);
+                    g.start();
+                },
+                clique() {
+                    if (!this.ligado) return;
+                    const c = this.ctx;
+                    const n = c.createBuffer(1, c.sampleRate * .05, c.sampleRate);
+                    const d = n.getChannelData(0);
+                    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3;
+                    const s = c.createBufferSource();
+                    s.buffer = n;
+                    const g = c.createGain();
+                    g.gain.value = .5;
+                    s.connect(g).connect(this.saida);
+                    s.start();
+                },
+                rugido() {
+                    if (!this.ligado) return;
+                    const c = this.ctx, agora = c.currentTime;
+                    const o = c.createOscillator();
+                    o.type = 'sawtooth';
+                    o.frequency.setValueAtTime(150, agora);
+                    o.frequency.exponentialRampToValueAtTime(62, agora + .8);
+                    const filtro = c.createBiquadFilter();
+                    filtro.type = 'lowpass';
+                    filtro.frequency.setValueAtTime(1400, agora);
+                    filtro.frequency.exponentialRampToValueAtTime(200, agora + .8);
+                    const g = c.createGain();
+                    g.gain.setValueAtTime(.0001, agora);
+                    g.gain.exponentialRampToValueAtTime(.6, agora + .06);
+                    g.gain.exponentialRampToValueAtTime(.0001, agora + .9);
+                    o.connect(filtro).connect(g).connect(this.saida);
+                    o.start(agora);
+                    o.stop(agora + .95);
+                },
+                atualiza(rotacao) {
+                    if (!this.ligado) return;
+                    this.motor.gain.setTargetAtTime(rotacao * .11, this.ctx.currentTime, .15);
+                    this.tons.forEach((o, i) => o.frequency.setTargetAtTime([118, 121, 237][i] * (.7 + rotacao * .6), this.ctx.currentTime, .2));
+                }
+            };
+
+            const raio = new THREE.Raycaster();
+            const elGrr = document.getElementById('grr');
+            const toque = new THREE.Vector2();
+            addEventListener('pointerdown', e => {
+                if (e.target.closest?.('a, button')) return;
+                toque.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight * 2 - 1));
+                raio.setFromCamera(toque, camera);
+                const alvo = ursos.find(u => u.g.visible && raio.intersectObject(u.g, true).length);
+                if (!alvo) return;
+                alvo.pulo = 1;
+                audio.rugido();
+                elGrr.style.setProperty('--x', `${e.clientX - 30}px`);
+                elGrr.style.setProperty('--y', `${e.clientY - 60}px`);
+                elGrr.classList.remove('on');
+                void elGrr.offsetWidth;
+                elGrr.classList.add('on');
+            });
+            if (matchMedia('(pointer: coarse)').matches) document.getElementById('dica-piloto').textContent = 'Arraste o dedo: quem pilota é você.';
+            addEventListener('touchmove', e => {
+                const t = e.touches[0];
+                mouse.x = t.clientX / innerWidth * 2 - 1;
+                mouse.y = -(t.clientY / innerHeight * 2 - 1);
+            }, { passive: true });
+
+            const botaoSom = document.getElementById('som');
+            botaoSom.addEventListener('click', () => {
+                if (!audio.ctx) audio.iniciar();
+                audio.ligado = !audio.ligado;
+                audio.ctx[audio.ligado ? 'resume' : 'suspend']();
+                botaoSom.textContent = audio.ligado ? 'Som on' : 'Som off';
+                botaoSom.setAttribute('aria-pressed', audio.ligado);
+            });
+
+            // --- Scroll e laço principal ---
+            const trilha = document.getElementById('filme');
+            let alvoP = 0, s = 0, p = 0, h1 = 0, h2 = 0, h3 = 0, ultimo = performance.now(), tempo = 0;
+
+            const leScroll = () => {
+                const total = trilha.offsetHeight - innerHeight;
+                alvoP = total > 0 ? clamp(scrollY / total) : 0;
+            };
+            addEventListener('scroll', leScroll, { passive: true });
+            addEventListener('pointermove', e => {
+                mouse.x = e.clientX / innerWidth * 2 - 1;
+                mouse.y = -(e.clientY / innerHeight * 2 - 1);
+            }, { passive: true });
+            addEventListener('resize', () => {
+                aspecto = innerWidth / innerHeight;
+                camera.aspect = aspecto;
+                renderer.setSize(innerWidth, innerHeight);
+                composer.setSize(innerWidth, innerHeight);
+                leScroll();
+            });
+
+            // Em máquinas fracas, reduz a resolução em vez de engasgar o scroll
+            let medidos = 0, somaDt = 0, resolucao = dpr;
+            const ajustaQualidade = bruto => {
+                if (resolucao <= 1 || document.hidden) return;
+                somaDt += bruto;
+                if (++medidos < 45) return;
+                if (somaDt / medidos > 1 / 30) {
+                    resolucao = Math.max(1, resolucao - .5);
+                    renderer.setPixelRatio(resolucao);
+                    composer.setPixelRatio(resolucao);
+                    renderer.setSize(innerWidth, innerHeight);
+                    composer.setSize(innerWidth, innerHeight);
+                }
+                medidos = somaDt = 0;
+            };
+
+            const quadro = agora => {
+                requestAnimationFrame(quadro);
+                const bruto = (agora - ultimo) / 1000;
+                const dt = Math.min(.05, bruto);
+                ultimo = agora;
+                ajustaQualidade(bruto);
+                tempo += dt;
+
+                const parado = scrollY > trilha.offsetHeight + innerHeight * .2;
+                if (parado) return;
+
+                s += (alvoP - s) * (movimentoReduzido ? 1 : 1 - Math.exp(-Math.min(.25, bruto) * 4.5));
+                p = linha(s);
+                h1 = trecho(s, 230, 330);
+                h2 = trecho(s, 650, 740);
+                h3 = trecho(s, 770, 920);
+                mouse.sx += (mouse.x - mouse.sx) * (1 - Math.exp(-dt * 3));
+                mouse.sy += (mouse.y - mouse.sy) * (1 - Math.exp(-dt * 3));
+
+                // Câmera de cinema
+                const naCamera = p < .5;
+                camRaiz.visible = naCamera;
+                if (naCamera) {
+                    abre(partesCam, suaviza(p, .07, .2) * (1 - suaviza(p, .3, .33)));
+                    const eLente = suaviza(p, .352, .392) * (1 - suaviza(p, .415, .445));
+                    abre(partesLente, eLente);
+
+                    const respiro = movimentoReduzido ? 0 : Math.sin(tempo * .9) * .03;
+                    const abertura = clamp(.34 + janela(p, .37, .41, .44, .47) * -.2 + suaviza(p, .445, .48) * .66 + respiro);
+                    atualizaIris(abertura);
+                    const gira = janela(h1, 0, .12, .9, 1);
+                    monitor.rotation.y += gira * -1.2;
+                    monitor.scale.setScalar(1 + gira * .5);
+                    telaLcd.material.map = h1 > 0 && h1 < .5 ? feed.texture : monitorTex;
+                    placa.emissiveIntensity = janela(p, .11, .19, .29, .33) * (1.1 + Math.sin(tempo * 2) * .25);
+                    sensorMat.emissiveIntensity = .2 + suaviza(p, .455, .5) * 9;
+                    helice.rotation.z = tempo * 7 + p * 40;
+                    coneLuz.material.uniforms.uForca.value = janela(p, .375, .395, .445, .48) * .34;
+                    atualizaHud(p, abertura);
+                } else {
+                    atualizaHud(p, .86 - suaviza(p, .85, 1) * .4);
+                }
+
+                // Drone: nasce por varredura, abre os braços, explode e decola
+                const naDrone = p > .5;
+                droneRaiz.visible = p > .552;
+                pixels.visible = naDrone && p < .612;
+                if (naDrone) {
+                    const mistura = faixa(p, .512, .585);
+                    pixMat.uniforms.uMix.value = mistura;
+                    pixMat.uniforms.uTempo.value = tempo;
+                    pixMat.uniforms.uForca.value = suaviza(p, .502, .512) * (1 - suaviza(p, .59, .61));
+                    planoScan.constant = p < .6 ? THREE.MathUtils.lerp(-1.6, 1.4, suaviza(p, .566, .6)) : 1000;
+
+                    sensorMat.emissiveIntensity = .3;
+                    luzChave.intensity = 2.4 + suaviza(p, .55, .6) * 2;
+                    const abertos = suave(faixa(p, .6, .645));
+                    const eDrone = suaviza(p, .648, .695) * (1 - suaviza(p, .745, .785));
+                    const rotacao = suaviza(p, .615, .645) * (1 - suaviza(p, .648, .67)) + suaviza(p, .79, .825);
+                    abre(partesDrone, eDrone);
+                    bracos.forEach(b => {
+                        b.dobra.rotation.y = b.dobrado + b.delta * abertos;
+                        b.rotor.rotation.y += dt * b.sentido * (2 + rotacao * 60);
+                        b.borrao.material.opacity = rotacao * .045;
+                                            });
+                    placa.emissiveIntensity = eDrone * 1.2;
+                    audio.atualiza(rotacao);
+
+                    const flutua = movimentoReduzido ? 0 : Math.sin(tempo * 1.3) * .05;
+                    const voo = suaviza(p, .825, .93), saida = suaviza(p, .93, 1);
+                    droneRaiz.position.set(voo * -1.4, flutua * rotacao + voo * 1.9 + saida * 9, saida * -14);
+                    droneRaiz.rotation.set(voo * .17 - saida * .22, voo * .55, voo * -.1);
+                    relevo.material.uniforms.uForca.value = suaviza(p, .6, .66) * (1 - suaviza(p, .96, 1) * .5);
+                    relevo.material.uniforms.uAvanco.value = p * 150 + tempo * .3 * rotacao;
+                    eixoPitch.rotation.x = suaviza(p, .79, .86) * .3;
+                    eixoYaw.rotation.y = -voo * .55;
+                } else {
+                    planoScan.constant = 1000;
+                    relevo.material.uniforms.uForca.value = 0;
+                }
+                relevo.visible = p > .6;
+
+                poeira.rotation.y = tempo * .012;
+                poeira.visible = p < .45;
+
+                // Flash ao atravessar o sensor: mais contido com movimento reduzido
+                const flash = suaviza(p, .478, .5) * (1 - suaviza(p, .5, .525));
+                acabamento.uniforms.uFlash.value = flash * (movimentoReduzido ? .45 : 1);
+                acabamento.uniforms.uAberracao.value = janela(p, .44, .47, .49, .5) * .02;
+                acabamento.uniforms.uTempo.value = tempo;
+                bloom.strength = .3 + flash * 1.2;
+
+                camera.clearViewOffset();
+                camera.aspect = aspecto;
+                posicionaCamera(p, tempo);
+
+                // Quem pilota é o visitante: o drone segue o mouse e o rádio do Urso também
+                const pilotando = janela(p, .6, .63, .9, .93) * (1 - suaviza(h2, .35, .42));
+                if (pilotando > 0) {
+                    droneRaiz.position.x += mouse.sx * 1.1 * pilotando;
+                    droneRaiz.position.y += mouse.sy * .6 * pilotando;
+                    droneRaiz.rotation.z -= mouse.sx * .35 * pilotando;
+                    droneRaiz.rotation.x -= mouse.sy * .18 * pilotando;
+                }
+                manches[0].rotation.set(-mouse.sy * .5, 0, -mouse.sx * .5);
+                manches[1].rotation.set(-mouse.sy * .3, 0, mouse.sx * .3);
+
+                const espia = 1 - suaviza(p, .02, .06);
+                ursoEspia.g.visible = espia > .01;
+                ursoEspia.g.position.y = -1.1 - (1 - espia) * 2.4;
+                ursoEspia.bracoD.rotation.set(0, 0, 2.5 + (movimentoReduzido ? 0 : Math.sin(tempo * 7) * .35));
+                ursoEspia.olhar.set(mouse.sx, mouse.sy, .5).unproject(camera).sub(camera.position).multiplyScalar(4).add(camera.position);
+                ursoOperador.g.visible = p > .3 && p < .345;
+                ursoOperador.olhar.copy(h1 > .18 && h1 < .42 ? camera.position : auxD.set(-.95, .5, .9));
+                ursoPiloto.g.visible = p > .585 && p < .935 && !(h2 > .4 && h2 < 1);
+                ursoPiloto.olhar.copy(droneRaiz.position);
+                animaUrsos(dt, tempo);
+                set.visible = p > .3 && p < .345;
+                fabrica.visible = h2 > 0 && h2 < 1;
+                fabrica.scale.y = Math.max(.01, suaviza(h2, 0, .3));
+                tomadas(h1, h2);
+                atualizaEditor(h3);
+                const editando = h3 > .05 && h3 < .96;
+                acabamento.uniforms.uLog.value = editando ? 1 - suaviza(h3, .6, .72) : 0;
+                if (editando) mostraClipe(clipeAtual, tempo);
+                camera.updateProjectionMatrix();
+                elHud.classList.toggle('oculto', editando || scrollY > trilha.offsetHeight - innerHeight * .7);
+                atualizaBlocos([p, h1, h2]);
+                atualizaEtiquetas(p);
+
+                if (h1 > 0 && h1 < .5) {
+                    const corpo = camRaiz.visible;
+                    camRaiz.visible = false;
+                    renderer.setRenderTarget(feed);
+                    renderer.render(cena, cameraFeed);
+                    renderer.setRenderTarget(null);
+                    camRaiz.visible = corpo;
+                }
+                composer.render(dt);
+            };
+
+            leScroll();
+            s = alvoP;
+            p = linha(s);
+            droneRaiz.visible = pixels.visible = true;
+            renderer.compile(cena, camera);
+            droneRaiz.visible = pixels.visible = false;
+            requestAnimationFrame(quadro);
+        }
+    </script>
+</body>
+</html>
